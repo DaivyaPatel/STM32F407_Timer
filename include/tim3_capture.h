@@ -5,8 +5,8 @@
 #include <stdint.h>
 
 typedef struct {
-    uint16_t period_ticks;
-    uint16_t high_ticks;
+    uint16_t period_ticks; /* Counter ticks from opening rise to closing rise. */
+    uint16_t high_ticks;   /* Counter ticks from opening rise to falling edge. */
     double frequency_hz;
     double duty_percent;
 } tim3_measurement_t;
