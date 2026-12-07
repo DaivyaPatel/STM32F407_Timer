@@ -177,6 +177,14 @@ static void test_routing(void)
     TIM3->CCER &= ~TIM_CCER_CC2E;
     tim3_port_write_ccmr1(0U);
     CHECK(TIM3->CCMR1 == 0U);
+
+    /* As a routing control, select CH2's direct TI2 path. */
+    tim3_port_write_ccmr1(TIM_CCMR1_CC2S_0);
+    TIM3->CCER |= TIM_CCER_CC2E;
+    edge(60U, TIM3_MODEL_FALLING);
+    CHECK(!tim3_model_irq_pending() && TIM3->CCR2 == 50U);
+    CHECK(tim3_model_edge(70U, TIM3_MODEL_TI2, TIM3_MODEL_FALLING));
+    CHECK(tim3_model_irq_pending() && TIM3->CCR2 == 70U);
 }
 
 static void test_limits(void)

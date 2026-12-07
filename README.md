@@ -6,7 +6,7 @@ An Embedded C driver for measuring PWM frequency and duty cycle with STM32F407 T
 
 TIM3 runs continuously as a 16-bit up-counter at 1 MHz. The driver leaves `SMCR` at its reset value and starts the counter with `CR1.CEN`, so the internal clock drives the counter. With `ARR=0xFFFF`, `CNT` advances from 0 to 65,535 and then rolls back to 0. [RM0090 counter modes](https://www.st.com/resource/en/reference_manual/dm00031020-stm32f405-415-stm32f407-417-stm32f427-437-and-stm32f429-439-advanced-arm-based-32-bit-mcus-stmicroelectronics.pdf#page=595) · [RM0090 slave-mode selection](https://www.st.com/resource/zh/reference_manual/DM00031020.pdf#page=634)
 
-A single input on TI1 reaches two capture paths. CH1 latches a rising edge in `CCR1`, and CH2 latches a falling edge in `CCR2`. The driver publishes a sample after an opening rise, an intervening fall, and a closing rise. The closing rise also starts the next cycle.
+A single input on TI1 reaches two capture paths. The driver writes `CC1S=01` for CH1's direct TI1 path and `CC2S=10` for CH2's indirect TI1 path while both channels are disabled. CH1 latches a rising edge in `CCR1`, and CH2 latches a falling edge in `CCR2`. The driver publishes a sample after an opening rise, an intervening fall, and a closing rise. The closing rise also starts the next cycle. [RM0090 input selection](https://www.st.com/resource/en/reference_manual/rm0090-stm32f407-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=641)
 
 At 1 MHz, one tick is 1 µs. The reference waveform is 1 kHz at 30% duty cycle, which corresponds to 1,000 period ticks and 300 high ticks. Modular subtraction handles counter rollover when the true period is strictly below 65,536 ticks. The application supplies the effective TIM3 kernel clock in hertz.
 

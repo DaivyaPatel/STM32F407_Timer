@@ -16,6 +16,7 @@
 #define TIM_SR_CC2OF      (UINT32_C(1) << 10)
 #define TIM_CCMR1_CC1S_0  (UINT32_C(1) << 0)
 #define TIM_CCMR1_CC1S    (UINT32_C(3) << 0)
+#define TIM_CCMR1_CC2S_0  (UINT32_C(1) << 8)
 #define TIM_CCMR1_CC2S_1  (UINT32_C(1) << 9)
 #define TIM_CCMR1_CC2S    (UINT32_C(3) << 8)
 #define TIM_CCER_CC1E     (UINT32_C(1) << 0)
