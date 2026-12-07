@@ -5,6 +5,7 @@
 
 /* Host-only subset of the RM0090 register fields used by the shared driver. */
 #define TIM_CR1_CEN       (UINT32_C(1) << 0)
+#define TIM_CR1_URS       (UINT32_C(1) << 2)
 #define TIM_DIER_CC1IE    (UINT32_C(1) << 1)
 #define TIM_DIER_CC2IE    (UINT32_C(1) << 2)
 #define TIM_SR_UIF        (UINT32_C(1) << 0)

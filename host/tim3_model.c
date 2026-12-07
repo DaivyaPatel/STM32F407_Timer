@@ -30,7 +30,9 @@ void tim3_port_load_prescaler(void)
                                       (TIM3->CCER & (TIM_CCER_CC1E | TIM_CCER_CC2E)) == 0U;
     /* Model time is already divided into counter ticks. UG reinitializes CNT. */
     TIM3->CNT = 0U;
-    TIM3->SR = 0U;
+    if ((TIM3->CR1 & TIM_CR1_URS) == 0U) {
+        TIM3->SR |= TIM_SR_UIF;
+    }
 }
 
 bool tim3_model_prescaler_loaded_while_disabled(void)
