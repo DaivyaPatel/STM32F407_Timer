@@ -294,6 +294,58 @@ static void test_routing(void)
     CHECK(tim3_model_irq_pending() && TIM3->CCR2 == 70U);
 }
 
+static void test_model_time(void)
+{
+    start();
+    TIM3->CR1 &= ~TIM_CR1_CEN;
+    CHECK(tim3_model_advance_to(20U));
+    CHECK(TIM3->CNT == 0U && TIM3->SR == 0U);
+
+    TIM3->ARR = 9U;
+    TIM3->CR1 |= TIM_CR1_CEN;
+    edge(29U, TIM3_MODEL_RISING);
+    CHECK(TIM3->CNT == 9U && TIM3->SR == TIM_SR_CC1IF);
+    CHECK(!tim3_model_edge(28U, TIM3_MODEL_TI1, TIM3_MODEL_FALLING));
+    CHECK(TIM3->CNT == 9U && TIM3->CCR1 == 9U && TIM3->CCR2 == 0U);
+    CHECK(TIM3->SR == TIM_SR_CC1IF && tim3_model_irq_pending());
+    edge(29U, TIM3_MODEL_FALLING);
+    CHECK(TIM3->CCR2 == 9U && TIM3->SR == (TIM_SR_CC1IF | TIM_SR_CC2IF));
+    service();
+    expect_empty();
+
+    CHECK(tim3_model_advance_to(30U));
+    CHECK(TIM3->CNT == 0U && TIM3->SR == TIM_SR_UIF);
+    /* A single jump of 2^32 + 1 ticks, modulo the ten-tick counter. */
+    edge(UINT64_C(4294967327), TIM3_MODEL_RISING);
+    CHECK(TIM3->CNT == 7U && TIM3->CCR1 == 7U);
+    CHECK(TIM3->SR == (TIM_SR_UIF | TIM_SR_CC1IF));
+}
+
+static void test_model_latches(void)
+{
+    /* Start with the NVIC gate closed and both capture IRQ sources enabled.
+     * Route TI2 indirectly to CH1 (rising) and directly to CH2 (falling). */
+    tim3_model_reset();
+    TIM3->CR1 = TIM_CR1_CEN;
+    tim3_port_write_ccmr1(TIM_CCMR1_CC1S_1 | TIM_CCMR1_CC2S_0);
+    TIM3->CCER = TIM_CCER_CC1E | TIM_CCER_CC2E | TIM_CCER_CC2P;
+    TIM3->DIER = TIM_DIER_CC1IE | TIM_DIER_CC2IE;
+    edge(4U, TIM3_MODEL_RISING);
+    edge(5U, TIM3_MODEL_FALLING);
+    CHECK(TIM3->CCR1 == 0U && TIM3->CCR2 == 0U && TIM3->SR == 0U);
+    CHECK(tim3_model_edge(10U, TIM3_MODEL_TI2, TIM3_MODEL_RISING));
+    CHECK(TIM3->CCR1 == 10U && TIM3->CCR2 == 0U && TIM3->SR == TIM_SR_CC1IF);
+    CHECK(tim3_model_edge(20U, TIM3_MODEL_TI2, TIM3_MODEL_FALLING));
+    CHECK(tim3_model_edge(30U, TIM3_MODEL_TI2, TIM3_MODEL_RISING));
+    CHECK(TIM3->CCR1 == 30U && TIM3->CCR2 == 20U);
+    CHECK(TIM3->SR == (TIM_SR_CC1OF | TIM_SR_CC1IF | TIM_SR_CC2IF));
+    CHECK(!tim3_model_irq_pending());
+    CHECK(tim3_port_read_ccr1() == 30U);
+    CHECK(TIM3->SR == (TIM_SR_CC1OF | TIM_SR_CC2IF));
+    CHECK(tim3_port_read_ccr2() == 20U);
+    CHECK(TIM3->SR == TIM_SR_CC1OF);
+}
+
 static void test_cycle_transitions(void)
 {
     start();
@@ -489,7 +541,8 @@ int main(int argc, char **argv)
         {"routing", test_routing}, {"limits", test_limits}, {"clock", test_clock},
         {"empty_irq", test_empty_irq}, {"late_capture", test_late_capture},
         {"cycle_transitions", test_cycle_transitions}, {"invalid_cycles", test_invalid_cycles},
-        {"period_alias", test_period_alias}, {"snapshot", test_snapshot}
+        {"period_alias", test_period_alias}, {"snapshot", test_snapshot},
+        {"model_time", test_model_time}, {"model_latches", test_model_latches}
     };
 
     CHECK(argc == 2);
