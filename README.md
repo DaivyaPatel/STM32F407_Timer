@@ -10,6 +10,12 @@ At 1 MHz, one tick is 1 µs. The reference waveform is 1 kHz at 30% duty cycle, 
 
 The interrupt handler reads the pending channel's `CCRx` to collect the timestamp and acknowledge `CCxIF`. Timer rollover can set `UIF`, but update interrupts are disabled. Each capture must be serviced before the next edge on the same channel overwrites it. That condition sets `CCxOF`, which has its own write-zero acknowledgment. [STM32F407 reference manual, input capture](https://www.st.com/resource/zh/reference_manual/DM00031020.pdf#page=610) · [Timer status register](https://www.st.com/resource/en/reference_manual/dm00031020-stm32f405-415-stm32f407-417-stm32f427-437-and-stm32f429-439-advanced-arm-based-32-bit-mcus-stmicroelectronics.pdf#page=636)
 
+## STM32F407 clock and input pin
+
+TIM3 uses `PCLK1` when APB1 is undivided and `2 × PCLK1` when APB1 is divided. For example, with `HCLK = 168 MHz` and APB1 divided by four, `PCLK1 = 42 MHz` and TIM3 receives 84 MHz. Pass `84000000U` to `tim3_capture_init()` for that clock tree. The driver sets `PSC=83` to obtain 1 MHz. [RM0090 APB timer clock rule](https://www.st.com/resource/en/reference_manual/rm0090-stm32f407-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=219)
+
+On boards where PA6 is available, configure it in alternate-function mode with AF2 to route the PWM input to `TIM3_CH1` (TI1). Both capture channels use that one input. Check the board schematic for the physical connection to PA6. [STM32F405/407 alternate-function table](https://www.st.com/resource/en/datasheet/stm32f407vg.pdf#page=64)
+
 ## Build the native test executable
 
 Run from the repository root in PowerShell with CMake and MinGW-w64 on `PATH`.
