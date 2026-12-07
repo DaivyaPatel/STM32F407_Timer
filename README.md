@@ -88,15 +88,18 @@ The host model accepts an absolute 64-bit tick, a timer input (TI1 or TI2), and 
 
 For each edge, the model decodes the channel's input selection, enable, and polarity before copying CNT into its CCR and setting its capture flag. A second capture on an unread channel replaces its timestamp and sets the overcapture flag. Reading that CCR clears its capture flag and preserves the overcapture flag. Fixtures check the enabled interrupt sources and modeled NVIC gate, then explicitly call the shared ISR. Delaying that call lets several edges arrive before service. The driver derives period and high time from the captured register values.
 
-Run from the repository root in PowerShell with CMake and MinGW-w64 on `PATH`.
+Run from the repository root in PowerShell with CMake, MinGW-w64 GCC, and `mingw32-make` on `PATH`. For a fresh configure, use an unused build directory. The native configuration builds the shared driver, host model, and test executable without CMSIS headers.
 
 ```powershell
-cmake -S . -B build-native -G 'MinGW Makefiles' -DCMAKE_BUILD_TYPE=Debug
-cmake --build build-native
-ctest --test-dir build-native --output-on-failure
-ctest --test-dir build-native -R '^wrap$' -V
+cmake -S . -B build-native-release -G 'MinGW Makefiles' -DCMAKE_BUILD_TYPE=Release -DTIM3_BUILD_STM32F407=OFF
+cmake --build build-native-release
+ctest --test-dir build-native-release -N
+ctest --test-dir build-native-release --output-on-failure
+ctest --test-dir build-native-release -R '^wrap$' -V
 ```
 
-The native suite includes clean PWM, counter rollover, startup mid-pulse, changing duty, delayed interrupt service, input routing, and clock validation. Native execution models timer behavior. GPIO alternate-function setup, the actual timer clock, and interrupt timing are board-level checks.
+A clean Windows Release build with CMake 4.2.3, MinGW-w64 GCC 15.1.0, and GNU Make 4.4.1 passed all 16 scenarios. The verbose wrap run printed `period=1000 ticks, high=300 ticks, frequency=1000 Hz, duty=30%`. Fixture checks stay active in Release and report the source file, line, and failing condition.
 
-The `clock` case also exercises reinitialization during an active cycle. It checks that capture continues after a rejected clock and starts a new cycle after successful reinitialization. Run it with `ctest --test-dir build-native -R clock --output-on-failure`.
+Native execution models timer behavior. GPIO alternate-function setup, the actual timer clock, and interrupt timing are board-level checks.
+
+The `clock` case also exercises reinitialization during an active cycle. It checks that capture continues after a rejected clock and starts a new cycle after successful reinitialization. Run it with `ctest --test-dir build-native-release -R clock --output-on-failure`.
