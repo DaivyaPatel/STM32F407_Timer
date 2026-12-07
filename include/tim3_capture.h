@@ -7,8 +7,8 @@
 typedef struct {
     uint16_t period_ticks; /* Counter ticks from opening rise to closing rise. */
     uint16_t high_ticks;   /* Counter ticks from opening rise to falling edge. */
-    double frequency_hz;
-    double duty_percent;
+    double frequency_hz; /* PWM frequency in hertz (cycles per second). */
+    double duty_percent; /* Percentage of the period spent high (0 to 100). */
 } tim3_measurement_t;
 
 /* Call from foreground with the effective TIM3 kernel clock in hertz, before
