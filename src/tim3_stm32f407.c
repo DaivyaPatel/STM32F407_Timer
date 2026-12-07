@@ -5,6 +5,7 @@ void tim3_port_reset(void)
 {
     NVIC_DisableIRQ(TIM3_IRQn);
     RCC->APB1ENR |= RCC_APB1ENR_TIM3EN;
+    /* Read back the clock-enable register before continuing (ES0182, section 2.2.13). */
     (void)RCC->APB1ENR;
     RCC->APB1RSTR |= RCC_APB1RSTR_TIM3RST;
     RCC->APB1RSTR &= ~RCC_APB1RSTR_TIM3RST;
