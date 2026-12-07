@@ -84,6 +84,10 @@ The native fixtures drive the reader and ISR serially. The `snapshot` test servi
 
 ## Build the native test executable
 
+The host model accepts an absolute 64-bit tick, a timer input (TI1 or TI2), and an edge polarity. Each logical tick represents one post-prescaler count interval. The clock tests check the programmed PSC independently. While counting is enabled, the model advances CNT by elapsed ticks modulo `ARR + 1`. A backward timestamp is rejected before any register changes. Two edges may share a tick.
+
+For each edge, the model decodes the channel's input selection, enable, and polarity before copying CNT into its CCR and setting its capture flag. A second capture on an unread channel replaces its timestamp and sets the overcapture flag. Reading that CCR clears its capture flag and preserves the overcapture flag. Fixtures check the enabled interrupt sources and modeled NVIC gate, then explicitly call the shared ISR. Delaying that call lets several edges arrive before service. The driver derives period and high time from the captured register values.
+
 Run from the repository root in PowerShell with CMake and MinGW-w64 on `PATH`.
 
 ```powershell
