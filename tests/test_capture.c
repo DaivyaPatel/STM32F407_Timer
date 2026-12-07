@@ -150,7 +150,10 @@ static void test_pending(void)
 static void test_routing(void)
 {
     start();
-    CHECK(TIM3->CCMR1 == 0x0201U);
+    CHECK((TIM3->CCMR1 & TIM_CCMR1_CC1S) == TIM_CCMR1_CC1S_0);
+    CHECK((TIM3->CCMR1 & TIM_CCMR1_CC2S) == TIM_CCMR1_CC2S_1);
+    CHECK((TIM3->CCMR1 & (TIM_CCMR1_IC1PSC | TIM_CCMR1_IC2PSC)) == 0U);
+    CHECK((TIM3->CCMR1 & (TIM_CCMR1_IC1F | TIM_CCMR1_IC2F)) == 0U);
     CHECK(TIM3->CCER == 0x0031U);
     CHECK(TIM3->DIER == 0x0006U);
     CHECK(tim3_model_edge(10U, TIM3_MODEL_TI2, TIM3_MODEL_RISING));
