@@ -22,7 +22,12 @@ Include [`tim3_capture.h`](include/tim3_capture.h) in the application. After con
 
 Poll `tim3_capture_read(&sample)` from foreground code with a `tim3_measurement_t` output. It returns `false` and leaves the output untouched until the first valid rise–fall–rise cycle completes. A `true` return means it copied the latest complete sample, which may be the same sample as on the previous read.
 
-The sample reports `period_ticks` and `high_ticks` as integer counter ticks, `frequency_hz` in cycles per second, and `duty_percent` on a 0–100 scale. A signal that is high for 30% of its period returns `duty_percent = 30.0`.
+The sample reports `period_ticks` and `high_ticks` as integer counter ticks. The interrupt handler publishes the tick pair. `tim3_capture_read()` copies the pair while interrupts are masked, restores the previous interrupt state, and then computes the physical units in foreground code.
+
+| Output | Calculation | Example with 1,000 period ticks and 300 high ticks |
+| --- | --- | --- |
+| `frequency_hz` | `1,000,000 / period_ticks` | `1,000 Hz` |
+| `duty_percent` | `100 × high_ticks / period_ticks` | `30.0%` |
 
 ## Build the native test executable
 
