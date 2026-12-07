@@ -231,6 +231,9 @@ static void test_clock(void)
     expect_sample(1000U, 300U, 1000.0, 30.0);
     rise(2010U);
     expect_sample(1000U, 600U, 1000.0, 60.0);
+    tim3_measurement_t last_sample;
+    CHECK(tim3_capture_read(&last_sample));
+    const tim3_measurement_t before_reinit = last_sample;
 
     fall(2210U);
     edge(2300U, TIM3_MODEL_RISING);
@@ -240,7 +243,11 @@ static void test_clock(void)
     CHECK(TIM3->ARR == UINT16_MAX && TIM3->CNT == 0U);
     CHECK(tim3_model_prescaler_loaded_while_disabled());
     CHECK(!tim3_model_irq_pending() && TIM3->CCR1 == 0U && TIM3->SR == 0U);
-    expect_empty();
+    CHECK(!tim3_capture_read(&last_sample));
+    CHECK(last_sample.period_ticks == before_reinit.period_ticks);
+    CHECK(last_sample.high_ticks == before_reinit.high_ticks);
+    CHECK(last_sample.frequency_hz == before_reinit.frequency_hz);
+    CHECK(last_sample.duty_percent == before_reinit.duty_percent);
     rise(3010U);
     expect_empty();
     fall(3260U);
