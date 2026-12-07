@@ -85,6 +85,9 @@ static void test_wrap(void)
     CHECK(TIM3->CNT == 65535U);
     CHECK(tim3_model_advance_to(65536U));
     CHECK(TIM3->CNT == 0U);
+    CHECK((TIM3->SR & TIM_SR_UIF) != 0U);
+    CHECK((TIM3->DIER & TIM_DIER_UIE) == 0U);
+    CHECK(!tim3_model_irq_pending());
     fall(65700U);
     CHECK(TIM3->CCR2 == 164U);
     expect_empty();
