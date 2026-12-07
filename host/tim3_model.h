@@ -7,6 +7,13 @@
 typedef enum { TIM3_MODEL_TI1 = 1, TIM3_MODEL_TI2 = 2 } tim3_model_input_t;
 typedef enum { TIM3_MODEL_RISING, TIM3_MODEL_FALLING } tim3_model_edge_t;
 
+typedef struct {
+    uint32_t ccr1;
+    uint32_t ccr2;
+} tim3_model_read_counts_t;
+
+tim3_model_read_counts_t tim3_model_capture_reads(void);
+
 /* Absolute model time is in counter ticks. Backward timestamps are rejected. */
 void tim3_model_reset(void);
 bool tim3_model_advance_to(uint64_t tick);

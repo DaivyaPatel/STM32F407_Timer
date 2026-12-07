@@ -129,6 +129,8 @@ static void test_pending(void)
     edge(65400U, TIM3_MODEL_RISING);
     edge(65700U, TIM3_MODEL_FALLING);
     service();
+    CHECK(tim3_model_capture_reads().ccr1 == 1U);
+    CHECK(tim3_model_capture_reads().ccr2 == 1U);
     expect_empty();
 
     edge(66400U, TIM3_MODEL_RISING);
@@ -141,10 +143,15 @@ static void test_pending(void)
 
     start();
     rise(100U);
+    CHECK(tim3_model_capture_reads().ccr1 == 1U);
+    CHECK(tim3_model_capture_reads().ccr2 == 0U);
     edge(400U, TIM3_MODEL_FALLING);
     edge(1100U, TIM3_MODEL_RISING);
     service();
     expect_sample(1000U, 300U, 1000.0, 30.0);
+    fall(1400U);
+    CHECK(tim3_model_capture_reads().ccr1 == 2U);
+    CHECK(tim3_model_capture_reads().ccr2 == 2U);
 }
 
 static void test_routing(void)
