@@ -156,19 +156,25 @@ static void test_routing(void)
     CHECK((TIM3->CCMR1 & (TIM_CCMR1_IC1F | TIM_CCMR1_IC2F)) == 0U);
     CHECK((TIM3->CCER & (TIM_CCER_CC1NP | TIM_CCER_CC1P)) == 0U);
     CHECK((TIM3->CCER & (TIM_CCER_CC2NP | TIM_CCER_CC2P)) == TIM_CCER_CC2P);
-    CHECK(TIM3->DIER == 0x0006U);
+    CHECK(TIM3->DIER == (TIM_DIER_CC1IE | TIM_DIER_CC2IE));
     CHECK(tim3_model_edge(10U, TIM3_MODEL_TI2, TIM3_MODEL_RISING));
     CHECK(tim3_model_edge(20U, TIM3_MODEL_TI2, TIM3_MODEL_FALLING));
     CHECK(!tim3_model_irq_pending());
     CHECK(TIM3->CCR1 == 0U && TIM3->CCR2 == 0U);
 
+    TIM3->DIER &= ~TIM_DIER_CC1IE;
     edge(30U, TIM3_MODEL_RISING);
     CHECK((TIM3->SR & (TIM_SR_CC1IF | TIM_SR_CC2IF)) == TIM_SR_CC1IF);
     CHECK(TIM3->CCR1 == 30U && TIM3->CCR2 == 0U);
+    CHECK(!tim3_model_irq_pending());
+    TIM3->DIER |= TIM_DIER_CC1IE;
     service();
+    TIM3->DIER &= ~TIM_DIER_CC2IE;
     edge(50U, TIM3_MODEL_FALLING);
     CHECK((TIM3->SR & (TIM_SR_CC1IF | TIM_SR_CC2IF)) == TIM_SR_CC2IF);
     CHECK(TIM3->CCR1 == 30U && TIM3->CCR2 == 50U);
+    CHECK(!tim3_model_irq_pending());
+    TIM3->DIER |= TIM_DIER_CC2IE;
     service();
     CHECK(!tim3_model_advance_to(49U));
     expect_empty();
