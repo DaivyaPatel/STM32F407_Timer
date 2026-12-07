@@ -28,7 +28,7 @@ Call initialization and polling serially from one foreground context, such as th
 
 Each successful `tim3_capture_init()` discards any partial cycle and clears the previous sample's availability before rearming capture. Acquisition starts by waiting for a new rising edge. Reads report unavailable until a full cycle has been captured after rearming.
 
-The supplied TIM3 clock must be at least 1 MHz. If `tim3_capture_init()` returns `false` because the clock cannot produce a 1 MHz counter rate, it leaves the existing timer and interrupt configuration intact. Capture continues from any cycle already in progress, and the last complete sample remains readable.
+The supplied TIM3 clock must be a positive integer multiple of 1 MHz. For example, 1,000,000 Hz is valid with `PSC=0`, but 1,000,001 Hz cannot produce an exact 1 MHz counter rate. If `tim3_capture_init()` rejects the clock, it leaves the existing timer and interrupt configuration intact. Capture continues from any cycle already in progress, and the last complete sample remains readable.
 
 The sample reports `period_ticks` and `high_ticks` as integer counter ticks. On target, `TIM3_IRQHandler` calls `tim3_capture_irq()`, the sole publisher of completed samples. `tim3_capture_read()` copies the tick pair while interrupts are masked, restores the previous interrupt state, and then computes the physical units in foreground code.
 
