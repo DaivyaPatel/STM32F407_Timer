@@ -38,7 +38,8 @@ else()
     set_target_properties(tim3_capture_tests PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
     enable_project_warnings(tim3_capture_tests)
 
-    foreach(scenario clean wrap mid_pulse duty_change pending routing limits clock empty_irq late_capture)
+    foreach(scenario clean wrap mid_pulse duty_change pending routing limits clock empty_irq late_capture
+                     cycle_transitions invalid_cycles period_alias)
         add_test(NAME ${scenario} COMMAND tim3_capture_tests ${scenario})
     endforeach()
 endif()

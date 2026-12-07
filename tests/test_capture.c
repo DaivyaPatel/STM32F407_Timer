@@ -294,6 +294,66 @@ static void test_routing(void)
     CHECK(tim3_model_irq_pending() && TIM3->CCR2 == 70U);
 }
 
+static void test_cycle_transitions(void)
+{
+    start();
+    rise(100U);
+    rise(200U); /* Replace an opening rise that never received a fall. */
+    fall(450U);
+    expect_empty();
+    rise(1200U);
+    expect_sample(1000U, 250U, 1000.0, 25.0);
+
+    fall(1500U);
+    fall(1600U); /* An extra fall invalidates this partial cycle. */
+    rise(2200U);
+    expect_sample(1000U, 250U, 1000.0, 25.0);
+    fall(2950U);
+    rise(3200U);
+    expect_sample(1000U, 750U, 1000.0, 75.0);
+}
+
+static void test_invalid_cycles(void)
+{
+    /* Offsets relative to the last valid closing rise. Service each edge
+     * separately so same-tick captures exercise the cycle validity check. */
+    const struct { uint32_t fall_offset, close_offset; } cases[] = {
+        {300U, 65536U}, /* period reduces to zero */
+        {0U, 1000U},    /* high reduces to zero */
+        {1000U, 1000U}, /* high equals period */
+        {600U, 66036U}  /* high exceeds the reduced period of 500 */
+    };
+    for (size_t i = 0U; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        start();
+        rise(100U);
+        fall(400U);
+        rise(1100U);
+        expect_sample(1000U, 300U, 1000.0, 30.0);
+        const uint32_t closing = 1100U + cases[i].close_offset;
+        fall(1100U + cases[i].fall_offset);
+        rise(closing);
+        expect_sample(1000U, 300U, 1000.0, 30.0);
+        fall(closing + 750U);
+        rise(closing + 1000U);
+        expect_sample(1000U, 750U, 1000.0, 75.0);
+    }
+}
+
+static void test_period_alias(void)
+{
+    const uint32_t closing_ticks[] = {1100U, 66636U};
+    for (size_t i = 0U; i < sizeof(closing_ticks) / sizeof(closing_ticks[0]); ++i) {
+        start();
+        rise(100U);
+        CHECK(TIM3->CCR1 == 100U);
+        fall(400U);
+        CHECK(TIM3->CCR2 == 400U);
+        rise(closing_ticks[i]);
+        CHECK(TIM3->CCR1 == 1100U);
+        expect_sample(1000U, 300U, 1000.0, 30.0);
+    }
+}
+
 static void test_limits(void)
 {
     start();
@@ -396,7 +456,9 @@ int main(int argc, char **argv)
         {"clean", test_clean}, {"wrap", test_wrap}, {"mid_pulse", test_mid_pulse},
         {"duty_change", test_duty_change}, {"pending", test_pending},
         {"routing", test_routing}, {"limits", test_limits}, {"clock", test_clock},
-        {"empty_irq", test_empty_irq}, {"late_capture", test_late_capture}
+        {"empty_irq", test_empty_irq}, {"late_capture", test_late_capture},
+        {"cycle_transitions", test_cycle_transitions}, {"invalid_cycles", test_invalid_cycles},
+        {"period_alias", test_period_alias}
     };
 
     CHECK(argc == 2);

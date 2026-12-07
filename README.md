@@ -18,6 +18,22 @@ When both capture flags are pending, the ISR reads `CNT` once and computes each 
 
 Each ISR invocation uses its initial status snapshot. If the other channel captures an edge between that snapshot and the selected capture-register read, its flag stays pending for the next invocation. The target acknowledges capture through the peripheral's CCR read side effect. The native model emulates that side effect in RAM and exercises this timing in the `late_capture` test.
 
+### How edges form one PWM cycle
+
+| Acquisition state and retained timestamps | Rising edge | Falling edge |
+| --- | --- | --- |
+| Waiting for an opening rise, no timestamps | Save the opening rise and wait for a fall. | Ignore the edge and keep waiting. |
+| Waiting for a fall, opening rise saved | Replace the opening rise and keep waiting for a fall. | Save the fall and wait for the closing rise. |
+| Waiting for a closing rise, opening rise and fall saved | Compute both deltas from the opening rise. Publish if `0 < high < period`. Use this rise to open the next cycle even if the candidate fails. | Discard the partial cycle and wait for a new opening rise. |
+
+Reads return the last complete sample while a new cycle is being acquired or a candidate is rejected. For example, with rises at 100, 1,100, and 2,100 and falls at 400 and 1,850, the first high time is 300 ticks and the second is 750 ticks. The fall at 1,850 leaves the 30% result available until the rise at 2,100 publishes 75%.
+
+### Why the period must fit within one counter wrap
+
+The driver subtracts two counter values in unsigned 32-bit arithmetic and converts the difference to 16 bits. This gives the elapsed interval modulo 65,536. Positive intervals of 1 through 65,535 ticks are unambiguous under the one-wrap limit. A PWM measurement needs at least one high tick and one low tick, so its supported period is **2 through 65,535 ticks**.
+
+Consider edges at absolute ticks 100, 400, and 1,100. Extending the low phase by one wrap moves the closing rise to 66,636. Both waveforms produce the same three capture values (100, 400, 1,100), although their true periods are 1,000 and 66,536 ticks. The driver reports 1,000 period ticks for either input. Only the host stimulus knows the absolute edge times. Applications must enforce the period limit when interpreting a measurement.
+
 ## STM32F407 clock and input pin
 
 The application sets up the system clock, APB1 divider, and GPIO pin mux before initializing capture. The driver sets `RCC_APB1ENR.TIM3EN` and reads back `RCC_APB1ENR` before continuing with timer initialization. The read-back accounts for the clock-enable delay documented by ST. The driver uses the supplied kernel clock to program the prescaler. [RM0090 APB1 clock gate](https://www.st.com/resource/en/reference_manual/rm0090-stm32f407-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=247) · [ES0182 §2.2.13](https://www.st.com/resource/en/errata_sheet/dm00037591-stm32f405407xx-and-stm32f415417xx-device-limitations-stmicroelectronics.pdf#page=12)
