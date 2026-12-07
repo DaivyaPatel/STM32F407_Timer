@@ -11,6 +11,9 @@ typedef struct {
     double duty_percent; /* Percentage of the period spent high (0 to 100). */
 } tim3_measurement_t;
 
+/* Call init and read serially from a single foreground context, such as the
+ * main loop. Reserve interrupt-context calls for the service routine below. */
+
 /* The application configures the system and APB1 clocks and routes its input
  * pin to TIM3 TI1 before calling from foreground. Pass the effective TIM3
  * kernel clock in hertz, before the timer prescaler. Keep that clock stable
@@ -28,7 +31,9 @@ bool tim3_capture_init(uint32_t timer_clock_hz);
  * The latest sample remains available until replaced or successfully reinitialized. */
 bool tim3_capture_read(tim3_measurement_t *out);
 
-/* TIM3 interrupt service. The host uses this entry point when its IRQ is pending. */
+/* TIM3_IRQHandler calls this routine on target. It is the sole publisher of
+ * complete measurements. The host calls it serially when its modeled IRQ is
+ * pending. */
 void tim3_capture_irq(void);
 
 #endif

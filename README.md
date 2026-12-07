@@ -24,9 +24,9 @@ Include [`tim3_capture.h`](include/tim3_capture.h) in the application. After con
 
 On the STM32F407, successful initialization resets the entire TIM3 peripheral and configures its NVIC interrupt. Reserve all TIM3 channels and `TIM3_IRQHandler` for this driver. Use a different timer for application functions that need their own channels or interrupt handling.
 
-Poll `tim3_capture_read(&sample)` from foreground code with a `tim3_measurement_t` output. It returns `false` and leaves the output untouched until the first valid rise–fall–rise cycle completes. A `true` return means it copied the latest complete sample, which may be the same sample as on the previous read.
+Call initialization and polling serially from one foreground context, such as the main loop. Pass a `tim3_measurement_t` output to `tim3_capture_read(&sample)`. It returns `false` and leaves the output untouched until the first valid rise–fall–rise cycle completes. A `true` return means it copied the latest complete sample, which may be the same sample as on the previous read.
 
-The sample reports `period_ticks` and `high_ticks` as integer counter ticks. The interrupt handler publishes the tick pair. `tim3_capture_read()` copies the pair while interrupts are masked, restores the previous interrupt state, and then computes the physical units in foreground code.
+The sample reports `period_ticks` and `high_ticks` as integer counter ticks. On target, `TIM3_IRQHandler` calls `tim3_capture_irq()`, the sole publisher of completed samples. `tim3_capture_read()` copies the tick pair while interrupts are masked, restores the previous interrupt state, and then computes the physical units in foreground code.
 
 | Output | Calculation | Example with 1,000 period ticks and 300 high ticks |
 | --- | --- | --- |
