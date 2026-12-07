@@ -49,3 +49,5 @@ ctest --test-dir build-native -R '^wrap$' -V
 ```
 
 The native suite includes clean PWM, counter rollover, startup mid-pulse, changing duty, delayed interrupt service, input routing, and clock validation. Native execution models timer behavior. GPIO alternate-function setup, the actual timer clock, and interrupt timing are board-level checks.
+
+The `clock` case also exercises reinitialization during an active cycle. It checks that capture continues after a rejected clock and starts a new cycle after successful reinitialization. Run it with `ctest --test-dir build-native -R clock --output-on-failure`.
