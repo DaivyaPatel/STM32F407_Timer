@@ -157,6 +157,17 @@ static void test_routing(void)
     CHECK((TIM3->CCER & (TIM_CCER_CC1NP | TIM_CCER_CC1P)) == 0U);
     CHECK((TIM3->CCER & (TIM_CCER_CC2NP | TIM_CCER_CC2P)) == TIM_CCER_CC2P);
     CHECK(TIM3->DIER == (TIM_DIER_CC1IE | TIM_DIER_CC2IE));
+
+    const uint32_t capture_enables = TIM_CCER_CC1E | TIM_CCER_CC2E;
+    CHECK((TIM3->CCER & capture_enables) == capture_enables);
+    CHECK((TIM3->CR1 & TIM_CR1_CEN) != 0U);
+    expect_empty();
+    TIM3->CCER &= ~capture_enables;
+    edge(1U, TIM3_MODEL_RISING);
+    edge(2U, TIM3_MODEL_FALLING);
+    CHECK(!tim3_model_irq_pending() && TIM3->CCR1 == 0U && TIM3->CCR2 == 0U);
+    TIM3->CCER |= capture_enables;
+
     CHECK(tim3_model_edge(10U, TIM3_MODEL_TI2, TIM3_MODEL_RISING));
     CHECK(tim3_model_edge(20U, TIM3_MODEL_TI2, TIM3_MODEL_FALLING));
     CHECK(!tim3_model_irq_pending());

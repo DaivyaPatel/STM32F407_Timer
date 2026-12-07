@@ -56,6 +56,7 @@ bool tim3_capture_init(uint32_t timer_clock_hz)
     TIM3->DIER = TIM_DIER_CC1IE | TIM_DIER_CC2IE;
     tim3_port_enable_irq();
     TIM3->CR1 = TIM_CR1_URS | TIM_CR1_CEN;
+    /* Arm both capture paths after the acquisition state, IRQ, and counter are ready. */
     TIM3->CCER = TIM_CCER_CC1E | TIM_CCER_CC2E | TIM_CCER_CC2P;
     return true;
 }

@@ -30,6 +30,8 @@ On the STM32F407, the driver disables `TIM3_IRQn` at the NVIC before asserting a
 
 After configuring `DIER`, the driver clears any stale `TIM3_IRQn` pending state in the NVIC and then enables the interrupt line. `CCxIE` controls whether a pending `CCxIF` requests an interrupt. The capture register still latches the edge when its interrupt is masked. [CMSIS-Core NVIC functions](https://arm-software.github.io/CMSIS_5/5.9.0/Core/html/group__NVIC__gr.html) · [RM0090 input capture](https://www.st.com/resource/zh/reference_manual/DM00031020.pdf#page=610)
 
+The driver sets `CC1E` and `CC2E` as its last initialization step, after resetting acquisition state, configuring the interrupt path, and starting the counter. This makes the first captured edge available to a ready handler with a running time base.
+
 Call initialization and polling serially from one foreground context, such as the main loop. Pass a `tim3_measurement_t` output to `tim3_capture_read(&sample)`. It returns `false` and leaves the output untouched until the first valid rise–fall–rise cycle completes. A `true` return means it copied the latest complete sample, which may be the same sample as on the previous read.
 
 Each successful `tim3_capture_init()` discards any partial cycle and clears the previous sample's availability before rearming capture. Acquisition starts by waiting for a new rising edge. Reads report unavailable until a full cycle has been captured after rearming.
