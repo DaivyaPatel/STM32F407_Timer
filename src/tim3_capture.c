@@ -29,12 +29,12 @@ static uint16_t elapsed(uint16_t later, uint16_t earlier)
 
 bool tim3_capture_init(uint32_t timer_clock_hz)
 {
-    if (timer_clock_hz < COUNTER_HZ) {
+    if (timer_clock_hz < COUNTER_HZ || timer_clock_hz % COUNTER_HZ != 0U) {
         return false;
     }
 
     uint32_t divider = timer_clock_hz / COUNTER_HZ;
-    if (divider > UINT32_C(65536) || timer_clock_hz % COUNTER_HZ != 0U) {
+    if (divider > UINT32_C(65536)) {
         return false;
     }
 

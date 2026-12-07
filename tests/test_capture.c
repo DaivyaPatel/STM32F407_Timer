@@ -205,6 +205,8 @@ static void test_clock(void)
     CHECK(tim3_model_irq_pending() && TIM3->CCR1 == 10U && TIM3->CNT == 10U);
     CHECK(!tim3_capture_init(999999U));
     CHECK(tim3_model_irq_pending() && TIM3->CCR1 == 10U && TIM3->CNT == 10U);
+    CHECK(!tim3_capture_init(1000001U));
+    CHECK(tim3_model_irq_pending() && TIM3->CCR1 == 10U && TIM3->CNT == 10U);
     service();
     fall(310U);
     rise(1010U);
@@ -227,6 +229,9 @@ static void test_clock(void)
     expect_empty();
     rise(4010U);
     expect_sample(1000U, 250U, 1000.0, 25.0);
+
+    CHECK(tim3_capture_init(1000000U));
+    CHECK(TIM3->PSC == 0U);
 }
 
 int main(int argc, char **argv)
