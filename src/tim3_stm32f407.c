@@ -3,6 +3,7 @@
 
 void tim3_port_reset(void)
 {
+    /* Keep TIM3 interrupt service disabled while resetting and configuring the timer. */
     NVIC_DisableIRQ(TIM3_IRQn);
     RCC->APB1ENR |= RCC_APB1ENR_TIM3EN;
     /* Read back the clock-enable register before continuing (ES0182, section 2.2.13). */

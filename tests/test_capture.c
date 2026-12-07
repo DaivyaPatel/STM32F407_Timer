@@ -220,8 +220,11 @@ static void test_clock(void)
     expect_sample(1000U, 600U, 1000.0, 60.0);
 
     fall(2210U);
+    edge(2300U, TIM3_MODEL_RISING);
+    CHECK(tim3_model_irq_pending() && TIM3->CCR1 == 2300U);
     CHECK(tim3_capture_init(16000000U));
     CHECK(TIM3->PSC == 15U && TIM3->CNT == 0U);
+    CHECK(!tim3_model_irq_pending() && TIM3->CCR1 == 0U);
     expect_empty();
     rise(3010U);
     expect_empty();
