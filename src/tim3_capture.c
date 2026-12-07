@@ -51,6 +51,7 @@ bool tim3_capture_init(uint32_t timer_clock_hz)
     tim3_port_load_prescaler();
 
     /* Reset leaves CC1E and CC2E clear so both input selections are writable. */
+    /* Both input prescaler and filter fields stay at divide-by-one and no filter. */
     tim3_port_write_ccmr1(TIM_CCMR1_CC1S_0 | TIM_CCMR1_CC2S_1);
     TIM3->DIER = TIM_DIER_CC1IE | TIM_DIER_CC2IE;
     tim3_port_enable_irq();
