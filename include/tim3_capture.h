@@ -11,12 +11,14 @@ typedef struct {
     double duty_percent; /* Percentage of the period spent high (0 to 100). */
 } tim3_measurement_t;
 
-/* Call from foreground with the effective TIM3 kernel clock in hertz, before
- * the timer prescaler. Returns true when capture is configured at 1 MHz,
- * or false if that clock cannot produce an exact 1 MHz counter rate.
+/* The application configures the system and APB1 clocks and routes its input
+ * pin to TIM3 TI1 before calling from foreground. Pass the effective TIM3
+ * kernel clock in hertz, before the timer prescaler. Keep that clock stable
+ * while measuring. Returns true when capture is configured at 1 MHz, or false
+ * if the supplied clock cannot produce an exact 1 MHz counter rate.
  * A successful init claims and resets the entire TIM3 peripheral, clears the
  * previous measurement, and takes ownership of TIM3_IRQn. Reserve all TIM3
- * channels and TIM3_IRQHandler for this driver. The caller sets the TI1 pin mux.
+ * channels and TIM3_IRQHandler for this driver.
  * A rejected clock changes nothing. */
 bool tim3_capture_init(uint32_t timer_clock_hz);
 

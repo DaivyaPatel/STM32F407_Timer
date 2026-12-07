@@ -12,9 +12,11 @@ The interrupt handler reads the pending channel's `CCRx` to collect the timestam
 
 ## STM32F407 clock and input pin
 
-TIM3 uses `PCLK1` when APB1 is undivided and `2 × PCLK1` when APB1 is divided. For example, with `HCLK = 168 MHz` and APB1 divided by four, `PCLK1 = 42 MHz` and TIM3 receives 84 MHz. Pass `84000000U` to `tim3_capture_init()` for that clock tree. The driver sets `PSC=83` to obtain 1 MHz. [RM0090 APB timer clock rule](https://www.st.com/resource/en/reference_manual/rm0090-stm32f407-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=219)
+The application sets up the system clock, APB1 divider, and GPIO pin mux before initializing capture. The driver enables the TIM3 peripheral clock gate and programs the timer prescaler using the supplied kernel clock.
 
-On boards where PA6 is available, configure it in alternate-function mode with AF2 to route the PWM input to `TIM3_CH1` (TI1). Both capture channels use that one input. Check the board schematic for the physical connection to PA6. [STM32F405/407 alternate-function table](https://www.st.com/resource/en/datasheet/stm32f407vg.pdf#page=64)
+1. Determine the TIM3 kernel clock from the configured APB1 divider. TIM3 uses `PCLK1` when APB1 is undivided and `2 × PCLK1` when APB1 is divided. For example, with `HCLK = 168 MHz` and APB1 divided by four, `PCLK1 = 42 MHz` and TIM3 receives 84 MHz. [RM0090 APB timer clock rule](https://www.st.com/resource/en/reference_manual/rm0090-stm32f407-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=219)
+2. Enable the selected GPIO port clock and configure the input pin for its TIM3 alternate function. On boards where PA6 is available, use AF2 to route the PWM signal to `TIM3_CH1` (TI1). Both capture channels use that one input. Check the board schematic for the physical connection to PA6. [STM32F405/407 alternate-function table](https://www.st.com/resource/en/datasheet/stm32f407vg.pdf#page=64)
+3. Pass the kernel clock in hertz to `tim3_capture_init()`. In the 84 MHz example, pass `84000000U`. The driver sets `PSC=83` for a 1 MHz counter. Keep the TIM3 kernel clock stable while capturing so the tick-to-time conversion stays valid.
 
 ## Read a measurement
 
