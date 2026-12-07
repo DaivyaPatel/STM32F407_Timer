@@ -8,6 +8,11 @@
 #else
 #include "stm32f407xx.h"
 
+static inline uint32_t tim3_port_read_status(void)
+{
+    return TIM3->SR;
+}
+
 static inline void tim3_port_load_prescaler(void)
 {
     /* Transfer the buffered PSC value before starting the counter or capture. */
