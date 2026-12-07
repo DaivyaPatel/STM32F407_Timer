@@ -15,7 +15,9 @@
 #define TIM_SR_CC1OF      (UINT32_C(1) << 9)
 #define TIM_SR_CC2OF      (UINT32_C(1) << 10)
 #define TIM_CCMR1_CC1S_0  (UINT32_C(1) << 0)
+#define TIM_CCMR1_CC1S    (UINT32_C(3) << 0)
 #define TIM_CCMR1_CC2S_1  (UINT32_C(1) << 9)
+#define TIM_CCMR1_CC2S    (UINT32_C(3) << 8)
 #define TIM_CCER_CC1E     (UINT32_C(1) << 0)
 #define TIM_CCER_CC1P     (UINT32_C(1) << 1)
 #define TIM_CCER_CC2E     (UINT32_C(1) << 4)
@@ -29,6 +31,7 @@ extern tim3_model_registers_t tim3_model_registers;
 #define TIM3 (&tim3_model_registers)
 
 void tim3_port_load_prescaler(void);
+void tim3_port_write_ccmr1(uint32_t value);
 uint16_t tim3_port_read_ccr1(void);
 uint16_t tim3_port_read_ccr2(void);
 

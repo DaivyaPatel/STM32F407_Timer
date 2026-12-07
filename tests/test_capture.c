@@ -168,6 +168,15 @@ static void test_routing(void)
     service();
     CHECK(!tim3_model_advance_to(49U));
     expect_empty();
+
+    tim3_port_write_ccmr1(0U);
+    CHECK(TIM3->CCMR1 == 0x0201U);
+    TIM3->CCER &= ~TIM_CCER_CC1E;
+    tim3_port_write_ccmr1(0U);
+    CHECK(TIM3->CCMR1 == 0x0200U);
+    TIM3->CCER &= ~TIM_CCER_CC2E;
+    tim3_port_write_ccmr1(0U);
+    CHECK(TIM3->CCMR1 == 0U);
 }
 
 static void test_limits(void)
