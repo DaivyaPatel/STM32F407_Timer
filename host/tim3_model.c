@@ -110,6 +110,7 @@ bool tim3_model_edge(uint64_t tick, tim3_model_input_t input, tim3_model_edge_t 
 
 bool tim3_model_irq_pending(void)
 {
-    /* CC1IF/CC2IF occupy the same bit positions as CC1IE/CC2IE. */
-    return irq_enabled && (TIM3->SR & TIM3->DIER & (TIM_SR_CC1IF | TIM_SR_CC2IF)) != 0U;
+    /* UIF, CC1IF, and CC2IF share positions with their interrupt enables. */
+    const uint32_t irq_flags = TIM_SR_UIF | TIM_SR_CC1IF | TIM_SR_CC2IF;
+    return irq_enabled && (TIM3->SR & TIM3->DIER & irq_flags) != 0U;
 }
