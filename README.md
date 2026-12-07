@@ -20,6 +20,8 @@ On boards where PA6 is available, configure it in alternate-function mode with A
 
 Include [`tim3_capture.h`](include/tim3_capture.h) in the application. After configuring the clock tree and input pin, call `tim3_capture_init(timer_clock_hz)` from foreground code. Supply the effective TIM3 kernel clock in hertz. A `true` return means capture is configured at 1 MHz.
 
+On the STM32F407, successful initialization resets the entire TIM3 peripheral and configures its NVIC interrupt. Reserve all TIM3 channels and `TIM3_IRQHandler` for this driver. Use a different timer for application functions that need their own channels or interrupt handling.
+
 Poll `tim3_capture_read(&sample)` from foreground code with a `tim3_measurement_t` output. It returns `false` and leaves the output untouched until the first valid rise–fall–rise cycle completes. A `true` return means it copied the latest complete sample, which may be the same sample as on the previous read.
 
 The sample reports `period_ticks` and `high_ticks` as integer counter ticks. The interrupt handler publishes the tick pair. `tim3_capture_read()` copies the pair while interrupts are masked, restores the previous interrupt state, and then computes the physical units in foreground code.

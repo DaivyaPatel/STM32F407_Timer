@@ -14,8 +14,9 @@ typedef struct {
 /* Call from foreground with the effective TIM3 kernel clock in hertz, before
  * the timer prescaler. Returns true when capture is configured at 1 MHz,
  * or false if that clock cannot produce an exact 1 MHz counter rate.
- * Claims TIM3 exclusively. The caller sets the TI1 pin mux.
- * A successful init resets the timer and clears the previous measurement.
+ * A successful init claims and resets the entire TIM3 peripheral, clears the
+ * previous measurement, and takes ownership of TIM3_IRQn. Reserve all TIM3
+ * channels and TIM3_IRQHandler for this driver. The caller sets the TI1 pin mux.
  * A rejected clock changes nothing. */
 bool tim3_capture_init(uint32_t timer_clock_hz);
 
