@@ -16,6 +16,12 @@ TIM3 uses `PCLK1` when APB1 is undivided and `2 × PCLK1` when APB1 is divided. 
 
 On boards where PA6 is available, configure it in alternate-function mode with AF2 to route the PWM input to `TIM3_CH1` (TI1). Both capture channels use that one input. Check the board schematic for the physical connection to PA6. [STM32F405/407 alternate-function table](https://www.st.com/resource/en/datasheet/stm32f407vg.pdf#page=64)
 
+## Read a measurement
+
+Include [`tim3_capture.h`](include/tim3_capture.h) in the application. After configuring the clock tree and input pin, call `tim3_capture_init(timer_clock_hz)` from foreground code. Supply the effective TIM3 kernel clock in hertz. A `true` return means capture is configured at 1 MHz.
+
+Poll `tim3_capture_read(&sample)` from foreground code with a `tim3_measurement_t` output. It returns `false` and leaves the output untouched until the first valid rise–fall–rise cycle completes. A `true` return means it copied the latest complete sample, which may be the same sample as on the previous read.
+
 ## Build the native test executable
 
 Run from the repository root in PowerShell with CMake and MinGW-w64 on `PATH`.
