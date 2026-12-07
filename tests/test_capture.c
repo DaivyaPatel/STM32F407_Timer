@@ -81,6 +81,10 @@ static void test_wrap(void)
     start();
     rise(65400U);
     CHECK(TIM3->CCR1 == 65400U);
+    CHECK(tim3_model_advance_to(65535U));
+    CHECK(TIM3->CNT == 65535U);
+    CHECK(tim3_model_advance_to(65536U));
+    CHECK(TIM3->CNT == 0U);
     fall(65700U);
     CHECK(TIM3->CCR2 == 164U);
     expect_empty();

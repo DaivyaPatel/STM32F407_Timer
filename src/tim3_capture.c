@@ -44,7 +44,8 @@ bool tim3_capture_init(uint32_t timer_clock_hz)
     state = WAIT_RISE;
     latest.valid = false;
 
-    /* Reset CR1 and SMCR select continuous upcounting from the internal clock. */
+    /* Reset leaves CR1 and SMCR at zero. Setting only CEN below starts
+     * continuous upcounting from the internal clock. */
     TIM3->PSC = prescaler;
     TIM3->ARR = UINT16_MAX;
     tim3_port_load_prescaler();
