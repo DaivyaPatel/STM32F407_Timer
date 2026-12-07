@@ -34,6 +34,8 @@ The supplied TIM3 clock must be a positive integer multiple of 1 MHz. For exampl
 
 The 16-bit prescaler stores `divider − 1`, so it supports divisors from 1 through 65,536. The driver checks that the divisor fits before programming `PSC`. With the fixed 1 MHz counter rate and a `uint32_t` clock argument, the largest exact divisor expressible through the API is 4,294. The application supplies the actual board's TIM3 clock. [RM0090 timer time base](https://www.st.com/resource/en/reference_manual/dm00031020-stm32f405-407-415-417-437-455-469-application-note-stmicroelectronics.pdf#page=594)
 
+Because `PSC` is buffered, initialization writes `EGR.UG` to load the new divider and reset `CNT` to zero before enabling the counter or either capture channel. The model checks that ordering. Its timestamps are already in counter ticks. [RM0090 event generation register](https://www.st.com/resource/en/reference_manual/rm0090-stm32f407-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=638)
+
 The sample reports `period_ticks` and `high_ticks` as integer counter ticks. On target, `TIM3_IRQHandler` calls `tim3_capture_irq()`, the sole publisher of completed samples. `tim3_capture_read()` copies the tick pair while interrupts are masked, restores the previous interrupt state, and then computes the physical units in foreground code.
 
 | Output | Calculation | Example with 1,000 period ticks and 300 high ticks |

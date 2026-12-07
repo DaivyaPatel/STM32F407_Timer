@@ -10,6 +10,7 @@
 
 static inline void tim3_port_load_prescaler(void)
 {
+    /* Transfer the buffered PSC value before starting the counter or capture. */
     TIM3->EGR = TIM_EGR_UG;
     /* Initialization only. The counter and both captures are disabled. */
     TIM3->SR = 0U;
