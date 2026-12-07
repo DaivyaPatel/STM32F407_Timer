@@ -33,17 +33,19 @@ bool tim3_capture_init(uint32_t timer_clock_hz)
         return false;
     }
 
-    uint32_t divider = timer_clock_hz / COUNTER_HZ;
-    if (divider > UINT32_C(65536)) {
+    /* PSC holds divider - 1 in a 16-bit field. */
+    const uint32_t divider = timer_clock_hz / COUNTER_HZ;
+    if (divider > (uint32_t)UINT16_MAX + 1U) {
         return false;
     }
+    const uint16_t prescaler = (uint16_t)(divider - 1U);
 
     tim3_port_reset();
     state = WAIT_RISE;
     latest.valid = false;
 
     /* Reset CR1 and SMCR select continuous upcounting from the internal clock. */
-    TIM3->PSC = divider - 1U;
+    TIM3->PSC = prescaler;
     TIM3->ARR = UINT16_MAX;
     tim3_port_load_prescaler();
 

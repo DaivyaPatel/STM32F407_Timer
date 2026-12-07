@@ -232,6 +232,10 @@ static void test_clock(void)
 
     CHECK(tim3_capture_init(1000000U));
     CHECK(TIM3->PSC == 0U);
+
+    /* Synthetic clock at the uint32_t API boundary. */
+    CHECK(tim3_capture_init(UINT32_C(4294000000)));
+    CHECK(TIM3->PSC == 4293U);
 }
 
 int main(int argc, char **argv)
