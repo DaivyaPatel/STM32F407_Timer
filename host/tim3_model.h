@@ -12,5 +12,6 @@ void tim3_model_reset(void);
 bool tim3_model_advance_to(uint64_t tick);
 bool tim3_model_edge(uint64_t tick, tim3_model_input_t input, tim3_model_edge_t edge);
 bool tim3_model_irq_pending(void);
+bool tim3_model_prescaler_loaded_while_disabled(void);
 
 #endif

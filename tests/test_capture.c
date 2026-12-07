@@ -199,6 +199,7 @@ static void test_clock(void)
 {
     start();
     CHECK(TIM3->PSC == 83U && TIM3->ARR == 65535U && TIM3->CNT == 0U);
+    CHECK(tim3_model_prescaler_loaded_while_disabled());
     CHECK(TIM3->CR1 == 1U && TIM3->SR == 0U);
     CHECK(!tim3_capture_init(83500000U));
     CHECK(TIM3->PSC == 83U);
@@ -228,6 +229,7 @@ static void test_clock(void)
     CHECK(tim3_model_irq_pending() && TIM3->CCR1 == 2300U);
     CHECK(tim3_capture_init(16000000U));
     CHECK(TIM3->PSC == 15U && TIM3->CNT == 0U);
+    CHECK(tim3_model_prescaler_loaded_while_disabled());
     CHECK(!tim3_model_irq_pending() && TIM3->CCR1 == 0U);
     expect_empty();
     rise(3010U);
