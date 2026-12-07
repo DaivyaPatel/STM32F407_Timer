@@ -19,9 +19,11 @@ typedef struct {
  * kernel clock in hertz, before the timer prescaler. Keep that clock stable
  * while measuring. Returns true when capture is configured at 1 MHz, or false
  * if the supplied clock cannot produce an exact 1 MHz counter rate.
- * A successful init claims and resets the entire TIM3 peripheral, clears the
- * previous measurement, and takes ownership of TIM3_IRQn. Reserve all TIM3
- * channels and TIM3_IRQHandler for this driver.
+ * A successful init claims and resets TIM3 and takes ownership of TIM3_IRQn.
+ * Reserve all TIM3 channels and TIM3_IRQHandler for this driver.
+ * On every successful init, the driver discards any partial cycle and clears
+ * measurement availability before arming capture. The read API reports
+ * unavailable until a complete rise-fall-rise cycle is captured after arming.
  * A rejected clock changes nothing. */
 bool tim3_capture_init(uint32_t timer_clock_hz);
 

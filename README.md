@@ -26,6 +26,8 @@ On the STM32F407, successful initialization resets the entire TIM3 peripheral an
 
 Call initialization and polling serially from one foreground context, such as the main loop. Pass a `tim3_measurement_t` output to `tim3_capture_read(&sample)`. It returns `false` and leaves the output untouched until the first valid rise–fall–rise cycle completes. A `true` return means it copied the latest complete sample, which may be the same sample as on the previous read.
 
+Each successful `tim3_capture_init()` discards any partial cycle and clears the previous sample's availability before rearming capture. Acquisition starts by waiting for a new rising edge. Reads report unavailable until a full cycle has been captured after rearming.
+
 The sample reports `period_ticks` and `high_ticks` as integer counter ticks. On target, `TIM3_IRQHandler` calls `tim3_capture_irq()`, the sole publisher of completed samples. `tim3_capture_read()` copies the tick pair while interrupts are masked, restores the previous interrupt state, and then computes the physical units in foreground code.
 
 | Output | Calculation | Example with 1,000 period ticks and 300 high ticks |
