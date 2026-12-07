@@ -205,9 +205,24 @@ static void test_clock(void)
     fall(310U);
     rise(1010U);
     expect_sample(1000U, 300U, 1000.0, 30.0);
+
+    fall(1610U);
+    CHECK(!tim3_capture_init(83500000U));
+    CHECK(TIM3->PSC == 83U && TIM3->CNT == 1610U);
+    expect_sample(1000U, 300U, 1000.0, 30.0);
+    rise(2010U);
+    expect_sample(1000U, 600U, 1000.0, 60.0);
+
+    fall(2210U);
     CHECK(tim3_capture_init(16000000U));
     CHECK(TIM3->PSC == 15U && TIM3->CNT == 0U);
     expect_empty();
+    rise(3010U);
+    expect_empty();
+    fall(3260U);
+    expect_empty();
+    rise(4010U);
+    expect_sample(1000U, 250U, 1000.0, 25.0);
 }
 
 int main(int argc, char **argv)
