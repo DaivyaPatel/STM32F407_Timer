@@ -222,8 +222,12 @@ static void test_clock(void)
     expect_sample(1000U, 300U, 1000.0, 30.0);
 
     fall(1610U);
+    const tim3_model_registers_t before_rejected_init = *TIM3;
     CHECK(!tim3_capture_init(83500000U));
-    CHECK(TIM3->PSC == 83U && TIM3->CNT == 1610U);
+    CHECK(TIM3->PSC == before_rejected_init.PSC && TIM3->ARR == before_rejected_init.ARR);
+    CHECK(TIM3->CNT == before_rejected_init.CNT && TIM3->CR1 == before_rejected_init.CR1);
+    CHECK(TIM3->CCMR1 == before_rejected_init.CCMR1 && TIM3->CCER == before_rejected_init.CCER);
+    CHECK(TIM3->DIER == before_rejected_init.DIER && TIM3->SR == before_rejected_init.SR);
     expect_sample(1000U, 300U, 1000.0, 30.0);
     rise(2010U);
     expect_sample(1000U, 600U, 1000.0, 60.0);
