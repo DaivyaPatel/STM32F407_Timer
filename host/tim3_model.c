@@ -1,0 +1,104 @@
+#include "tim3_model.h"
+#include "tim3_port.h"
+
+tim3_model_registers_t tim3_model_registers;
+static uint64_t model_time;
+static bool irq_enabled;
+
+void tim3_model_reset(void)
+{
+    model_time = 0U;
+    tim3_port_reset();
+}
+
+void tim3_port_reset(void)
+{
+    tim3_model_registers = (tim3_model_registers_t){.ARR = UINT16_MAX};
+    irq_enabled = false;
+}
+
+void tim3_port_enable_irq(void)
+{
+    irq_enabled = true;
+}
+
+void tim3_port_load_prescaler(void)
+{
+    /* Model time is already divided into counter ticks. UG reinitializes CNT. */
+    TIM3->CNT = 0U;
+    TIM3->SR = 0U;
+}
+
+uint16_t tim3_port_read_ccr1(void)
+{
+    TIM3->SR &= ~TIM_SR_CC1IF;
+    return (uint16_t)TIM3->CCR1;
+}
+
+uint16_t tim3_port_read_ccr2(void)
+{
+    TIM3->SR &= ~TIM_SR_CC2IF;
+    return (uint16_t)TIM3->CCR2;
+}
+
+bool tim3_model_advance_to(uint64_t tick)
+{
+    if (tick < model_time) {
+        return false;
+    }
+
+    if ((TIM3->CR1 & TIM_CR1_CEN) != 0U) {
+        const uint64_t delta = tick - model_time;
+        const uint64_t modulus = (uint64_t)TIM3->ARR + 1U;
+        if (delta >= modulus - TIM3->CNT) {
+            TIM3->SR |= TIM_SR_UIF;
+        }
+        TIM3->CNT = (uint32_t)((TIM3->CNT + delta % modulus) % modulus);
+    }
+    model_time = tick;
+    return true;
+}
+
+static bool channel_accepts(uint32_t selection, uint32_t channel_bits,
+                            tim3_model_input_t direct, tim3_model_input_t indirect,
+                            tim3_model_input_t input, tim3_model_edge_t edge)
+{
+    const bool mapped = (selection == 1U && input == direct) ||
+                        (selection == 2U && input == indirect);
+    const bool enabled = (channel_bits & TIM_CCER_CC1E) != 0U;
+    const bool falling = (channel_bits & TIM_CCER_CC1P) != 0U;
+    return mapped && enabled && (falling == (edge == TIM3_MODEL_FALLING));
+}
+
+static void latch(uint32_t *ccr, uint32_t capture_flag, uint32_t overcapture_flag)
+{
+    if ((TIM3->SR & capture_flag) != 0U) {
+        TIM3->SR |= overcapture_flag;
+    }
+    *ccr = TIM3->CNT;
+    TIM3->SR |= capture_flag;
+}
+
+bool tim3_model_edge(uint64_t tick, tim3_model_input_t input, tim3_model_edge_t edge)
+{
+    if (!tim3_model_advance_to(tick)) {
+        return false;
+    }
+
+    /* Each channel's CCxS is relative to that channel's direct input. */
+    if (channel_accepts(TIM3->CCMR1 & 3U, TIM3->CCER,
+                        TIM3_MODEL_TI1, TIM3_MODEL_TI2, input, edge)) {
+        latch(&TIM3->CCR1, TIM_SR_CC1IF, TIM_SR_CC1OF);
+    }
+    if (channel_accepts((TIM3->CCMR1 >> 8U) & 3U, TIM3->CCER >> 4U,
+                        TIM3_MODEL_TI2, TIM3_MODEL_TI1, input, edge)) {
+        latch(&TIM3->CCR2, TIM_SR_CC2IF, TIM_SR_CC2OF);
+    }
+    return true;
+}
+
+bool tim3_model_irq_pending(void)
+{
+    /* CC1IF/CC2IF occupy the same bit positions as CC1IE/CC2IE. */
+    return irq_enabled && (TIM3->SR & TIM3->DIER & (TIM_SR_CC1IF | TIM_SR_CC2IF)) != 0U;
+}

@@ -1,0 +1,233 @@
+#include "tim3_capture.h"
+#include "tim3_model.h"
+#include "tim3_model_port.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define CHECK(condition) do {                                                  \
+    if (!(condition)) {                                                        \
+        fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #condition);          \
+        exit(EXIT_FAILURE);                                                    \
+    }                                                                          \
+} while (0)
+
+static void start(void)
+{
+    tim3_model_reset();
+    CHECK(tim3_capture_init(84000000U));
+}
+
+static void edge(uint64_t tick, tim3_model_edge_t polarity)
+{
+    CHECK(tim3_model_edge(tick, TIM3_MODEL_TI1, polarity));
+}
+
+static void service(void)
+{
+    CHECK(tim3_model_irq_pending());
+    tim3_capture_irq();
+    CHECK(!tim3_model_irq_pending());
+}
+
+static void rise(uint64_t tick)
+{
+    edge(tick, TIM3_MODEL_RISING);
+    service();
+}
+
+static void fall(uint64_t tick)
+{
+    edge(tick, TIM3_MODEL_FALLING);
+    service();
+}
+
+static void expect_empty(void)
+{
+    tim3_measurement_t sample = {.period_ticks = 123U};
+    CHECK(!tim3_capture_read(&sample));
+    CHECK(sample.period_ticks == 123U);
+}
+
+static void expect_sample(uint16_t period, uint16_t high, double hz, double duty)
+{
+    tim3_measurement_t sample = {0};
+    CHECK(tim3_capture_read(&sample));
+    CHECK(sample.period_ticks == period);
+    CHECK(sample.high_ticks == high);
+    CHECK(fabs(sample.frequency_hz - hz) < 0.000001);
+    CHECK(fabs(sample.duty_percent - duty) < 0.000001);
+    printf("period=%u ticks, high=%u ticks, frequency=%.6g Hz, duty=%.6g%%\n",
+           (unsigned)sample.period_ticks, (unsigned)sample.high_ticks,
+           sample.frequency_hz, sample.duty_percent);
+}
+
+static void test_clean(void)
+{
+    start();
+    expect_empty();
+    rise(100U);
+    expect_empty();
+    fall(400U);
+    expect_empty();
+    rise(1100U);
+    expect_sample(1000U, 300U, 1000.0, 30.0);
+}
+
+static void test_wrap(void)
+{
+    start();
+    rise(65400U);
+    CHECK(TIM3->CCR1 == 65400U);
+    fall(65700U);
+    CHECK(TIM3->CCR2 == 164U);
+    expect_empty();
+    rise(66400U);
+    CHECK(TIM3->CCR1 == 864U);
+    expect_sample(1000U, 300U, 1000.0, 30.0);
+    CHECK((TIM3->SR & TIM_SR_UIF) != 0U);
+}
+
+static void test_mid_pulse(void)
+{
+    start();
+    fall(200U);
+    expect_empty();
+    rise(900U);
+    expect_empty();
+    fall(1200U);
+    expect_empty();
+    rise(1900U);
+    expect_sample(1000U, 300U, 1000.0, 30.0);
+}
+
+static void test_duty_change(void)
+{
+    start();
+    rise(100U);
+    fall(400U);
+    rise(1100U);
+    expect_sample(1000U, 300U, 1000.0, 30.0);
+    fall(1850U);
+    expect_sample(1000U, 300U, 1000.0, 30.0);
+    rise(2100U);
+    expect_sample(1000U, 750U, 1000.0, 75.0);
+}
+
+static void test_pending(void)
+{
+    start();
+    edge(65400U, TIM3_MODEL_RISING);
+    edge(65700U, TIM3_MODEL_FALLING);
+    service();
+    expect_empty();
+
+    edge(66400U, TIM3_MODEL_RISING);
+    edge(67150U, TIM3_MODEL_FALLING);
+    service();
+    expect_sample(1000U, 300U, 1000.0, 30.0);
+
+    rise(67400U);
+    expect_sample(1000U, 750U, 1000.0, 75.0);
+
+    start();
+    rise(100U);
+    edge(400U, TIM3_MODEL_FALLING);
+    edge(1100U, TIM3_MODEL_RISING);
+    service();
+    expect_sample(1000U, 300U, 1000.0, 30.0);
+}
+
+static void test_routing(void)
+{
+    start();
+    CHECK(TIM3->CCMR1 == 0x0201U);
+    CHECK(TIM3->CCER == 0x0031U);
+    CHECK(TIM3->DIER == 0x0006U);
+    CHECK(tim3_model_edge(10U, TIM3_MODEL_TI2, TIM3_MODEL_RISING));
+    CHECK(tim3_model_edge(20U, TIM3_MODEL_TI2, TIM3_MODEL_FALLING));
+    CHECK(!tim3_model_irq_pending());
+    CHECK(TIM3->CCR1 == 0U && TIM3->CCR2 == 0U);
+
+    edge(30U, TIM3_MODEL_RISING);
+    CHECK((TIM3->SR & (TIM_SR_CC1IF | TIM_SR_CC2IF)) == TIM_SR_CC1IF);
+    CHECK(TIM3->CCR1 == 30U && TIM3->CCR2 == 0U);
+    service();
+    edge(50U, TIM3_MODEL_FALLING);
+    CHECK((TIM3->SR & (TIM_SR_CC1IF | TIM_SR_CC2IF)) == TIM_SR_CC2IF);
+    CHECK(TIM3->CCR1 == 30U && TIM3->CCR2 == 50U);
+    service();
+    CHECK(!tim3_model_advance_to(49U));
+    expect_empty();
+}
+
+static void test_limits(void)
+{
+    start();
+    rise(0U);
+    fall(1U);
+    rise(2U);
+    expect_sample(2U, 1U, 500000.0, 50.0);
+
+    start();
+    rise(100U);
+    fall(101U);
+    rise(65635U);
+    expect_sample(65535U, 1U, 1000000.0 / 65535.0, 100.0 / 65535.0);
+
+    start();
+    rise(100U);
+    fall(101U);
+    rise(65636U);
+    expect_empty();
+
+    start();
+    edge(100U, TIM3_MODEL_RISING);
+    edge(100U, TIM3_MODEL_FALLING);
+    service();
+    rise(1100U);
+    expect_empty();
+}
+
+static void test_clock(void)
+{
+    start();
+    CHECK(TIM3->PSC == 83U && TIM3->ARR == 65535U && TIM3->CNT == 0U);
+    CHECK(TIM3->CR1 == 1U && TIM3->SR == 0U);
+    CHECK(!tim3_capture_init(0U));
+    CHECK(!tim3_capture_init(999999U));
+    CHECK(!tim3_capture_init(83500000U));
+    CHECK(TIM3->PSC == 83U);
+    CHECK(!tim3_capture_read(NULL));
+    rise(10U);
+    fall(310U);
+    rise(1010U);
+    expect_sample(1000U, 300U, 1000.0, 30.0);
+    CHECK(tim3_capture_init(16000000U));
+    CHECK(TIM3->PSC == 15U && TIM3->CNT == 0U);
+    expect_empty();
+}
+
+int main(int argc, char **argv)
+{
+    const struct {
+        const char *name;
+        void (*run)(void);
+    } tests[] = {
+        {"clean", test_clean}, {"wrap", test_wrap}, {"mid_pulse", test_mid_pulse},
+        {"duty_change", test_duty_change}, {"pending", test_pending},
+        {"routing", test_routing}, {"limits", test_limits}, {"clock", test_clock}
+    };
+
+    CHECK(argc == 2);
+    for (size_t i = 0U; i < sizeof(tests) / sizeof(tests[0]); ++i) {
+        if (strcmp(argv[1], tests[i].name) == 0) {
+            tests[i].run();
+            return EXIT_SUCCESS;
+        }
+    }
+    fprintf(stderr, "Unknown test %s\n", argv[1]);
+    return EXIT_FAILURE;
+}

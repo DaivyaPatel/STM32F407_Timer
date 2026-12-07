@@ -1,0 +1,16 @@
+#ifndef TIM3_MODEL_H
+#define TIM3_MODEL_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+typedef enum { TIM3_MODEL_TI1 = 1, TIM3_MODEL_TI2 = 2 } tim3_model_input_t;
+typedef enum { TIM3_MODEL_RISING, TIM3_MODEL_FALLING } tim3_model_edge_t;
+
+/* Absolute model time is in counter ticks. Backward timestamps are rejected. */
+void tim3_model_reset(void);
+bool tim3_model_advance_to(uint64_t tick);
+bool tim3_model_edge(uint64_t tick, tim3_model_input_t input, tim3_model_edge_t edge);
+bool tim3_model_irq_pending(void);
+
+#endif
