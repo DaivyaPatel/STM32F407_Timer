@@ -24,7 +24,9 @@ typedef struct {
  * On every successful init, the driver discards any partial cycle and clears
  * measurement availability before arming capture. The read API reports
  * unavailable until a complete rise-fall-rise cycle is captured after arming.
- * A rejected clock changes nothing. */
+ * A rejected clock returns false before the driver touches timer or interrupt
+ * registers or resets acquisition state. An existing capture continues with
+ * its current configuration, partial cycle, and latest complete sample. */
 bool tim3_capture_init(uint32_t timer_clock_hz);
 
 /* Call from foreground to copy the latest complete measurement into out.
