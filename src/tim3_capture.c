@@ -89,7 +89,7 @@ static void on_falling(uint16_t tick)
 
 void tim3_capture_irq(void)
 {
-    const uint32_t pending = TIM3->SR;
+    const uint32_t pending = tim3_port_read_status();
     const bool has_rise = (pending & TIM_SR_CC1IF) != 0U;
     const bool has_fall = (pending & TIM_SR_CC2IF) != 0U;
 

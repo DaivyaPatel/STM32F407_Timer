@@ -38,6 +38,7 @@ extern tim3_model_registers_t tim3_model_registers;
 #define TIM3 (&tim3_model_registers)
 
 void tim3_port_load_prescaler(void);
+uint32_t tim3_port_read_status(void);
 void tim3_port_write_ccmr1(uint32_t value);
 uint16_t tim3_port_read_ccr1(void);
 uint16_t tim3_port_read_ccr2(void);

@@ -152,6 +152,59 @@ static void test_pending(void)
     fall(1400U);
     CHECK(tim3_model_capture_reads().ccr1 == 2U);
     CHECK(tim3_model_capture_reads().ccr2 == 2U);
+
+    /* Fall before wrap, closing rise after wrap, IRQ later than both. */
+    start();
+    rise(65000U);
+    edge(65300U, TIM3_MODEL_FALLING);
+    edge(66000U, TIM3_MODEL_RISING);
+    CHECK(tim3_model_advance_to(66010U));
+    service();
+    expect_sample(1000U, 300U, 1000.0, 30.0);
+
+    /* A tied batch cannot close the partial cycle or seed a new one. */
+    fall(66200U);
+    edge(67000U, TIM3_MODEL_RISING);
+    edge(67000U, TIM3_MODEL_FALLING);
+    service();
+    expect_sample(1000U, 300U, 1000.0, 30.0);
+    fall(67200U);
+    rise(68000U);
+    expect_sample(1000U, 300U, 1000.0, 30.0);
+    fall(68750U);
+    rise(69000U);
+    expect_sample(1000U, 750U, 1000.0, 75.0);
+}
+
+static void inject_late_fall(void)
+{
+    edge(400U, TIM3_MODEL_FALLING);
+}
+
+static void inject_late_rise(void)
+{
+    edge(1100U, TIM3_MODEL_RISING);
+}
+
+static void test_late_capture(void)
+{
+    start();
+    edge(100U, TIM3_MODEL_RISING);
+    tim3_model_after_next_status_read(inject_late_fall);
+    tim3_capture_irq();
+    CHECK(TIM3->SR == TIM_SR_CC2IF && TIM3->CCR2 == 400U);
+    CHECK(tim3_model_capture_reads().ccr2 == 0U);
+    expect_empty();
+
+    CHECK(tim3_model_irq_pending());
+    tim3_model_after_next_status_read(inject_late_rise);
+    tim3_capture_irq();
+    CHECK(TIM3->SR == TIM_SR_CC1IF && TIM3->CCR1 == 1100U);
+    CHECK(tim3_model_capture_reads().ccr1 == 1U);
+    expect_empty();
+
+    service();
+    expect_sample(1000U, 300U, 1000.0, 30.0);
 }
 
 static void test_empty_irq(void)
@@ -343,7 +396,7 @@ int main(int argc, char **argv)
         {"clean", test_clean}, {"wrap", test_wrap}, {"mid_pulse", test_mid_pulse},
         {"duty_change", test_duty_change}, {"pending", test_pending},
         {"routing", test_routing}, {"limits", test_limits}, {"clock", test_clock},
-        {"empty_irq", test_empty_irq}
+        {"empty_irq", test_empty_irq}, {"late_capture", test_late_capture}
     };
 
     CHECK(argc == 2);
