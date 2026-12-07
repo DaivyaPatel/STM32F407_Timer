@@ -14,6 +14,7 @@ void tim3_port_reset(void)
 
 void tim3_port_enable_irq(void)
 {
+    /* Discard any controller pending state left over from before timer reset. */
     NVIC_ClearPendingIRQ(TIM3_IRQn);
     NVIC_EnableIRQ(TIM3_IRQn);
 }
