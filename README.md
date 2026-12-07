@@ -49,7 +49,9 @@ Because `PSC` is buffered, initialization writes `EGR.UG` to load the new divide
 
 Peripheral reset clears old status flags. The driver keeps `CR1.URS` set so the software-generated update loads the prescaler while `UIF` stays clear. Counter rollover can still set `UIF`. [RM0090 update request behavior](https://www.st.com/resource/zh/reference_manual/DM00031020.pdf#page=596)
 
-The sample reports `period_ticks` and `high_ticks` as integer counter ticks. On target, `TIM3_IRQHandler` calls `tim3_capture_irq()`, the sole publisher of completed samples. `tim3_capture_read()` copies the tick pair while interrupts are masked, restores the previous interrupt state, and then computes the physical units in foreground code.
+ST's STM32F407 GCC startup vector names `TIM3_IRQHandler` and supplies a weak alias to `Default_Handler`. The driver's target adapter defines the strong `TIM3_IRQHandler` and forwards to `tim3_capture_irq()`. When linking a firmware image, check that its map resolves this symbol to `tim3_stm32f407.c`. [ST startup vector and weak handlers](https://github.com/STMicroelectronics/cmsis-device-f4/blob/master/Source/Templates/gcc/startup_stm32f407xx.s)
+
+The shared handler publishes `period_ticks` and `high_ticks` as integer counter ticks. `tim3_capture_read()` copies the tick pair while interrupts are masked, restores the previous interrupt state, and then computes the physical units in foreground code.
 
 | Output | Calculation | Example with 1,000 period ticks and 300 high ticks |
 | --- | --- | --- |
