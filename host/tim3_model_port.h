@@ -1,0 +1,44 @@
+#ifndef TIM3_MODEL_PORT_H
+#define TIM3_MODEL_PORT_H
+
+#include <stdint.h>
+
+/* Host-only subset of the RM0090 register fields used by the shared driver. */
+#define TIM_CR1_CEN       (UINT32_C(1) << 0)
+#define TIM_DIER_CC1IE    (UINT32_C(1) << 1)
+#define TIM_DIER_CC2IE    (UINT32_C(1) << 2)
+#define TIM_SR_UIF        (UINT32_C(1) << 0)
+#define TIM_SR_CC1IF      (UINT32_C(1) << 1)
+#define TIM_SR_CC2IF      (UINT32_C(1) << 2)
+#define TIM_SR_CC1OF      (UINT32_C(1) << 9)
+#define TIM_SR_CC2OF      (UINT32_C(1) << 10)
+#define TIM_CCMR1_CC1S_0  (UINT32_C(1) << 0)
+#define TIM_CCMR1_CC2S_1  (UINT32_C(1) << 9)
+#define TIM_CCER_CC1E     (UINT32_C(1) << 0)
+#define TIM_CCER_CC1P     (UINT32_C(1) << 1)
+#define TIM_CCER_CC2E     (UINT32_C(1) << 4)
+#define TIM_CCER_CC2P     (UINT32_C(1) << 5)
+
+typedef struct {
+    uint32_t CR1, DIER, SR, CCMR1, CCER, CNT, PSC, ARR, CCR1, CCR2;
+} tim3_model_registers_t;
+
+extern tim3_model_registers_t tim3_model_registers;
+#define TIM3 (&tim3_model_registers)
+
+void tim3_port_load_prescaler(void);
+uint16_t tim3_port_read_ccr1(void);
+uint16_t tim3_port_read_ccr2(void);
+
+/* Host callers advance time and service IRQs serially. */
+static inline uint32_t tim3_port_mask_interrupts(void)
+{
+    return 0U;
+}
+
+static inline void tim3_port_restore_interrupts(uint32_t previous)
+{
+    (void)previous;
+}
+
+#endif

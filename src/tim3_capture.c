@@ -1,0 +1,133 @@
+#include "tim3_capture.h"
+#include "tim3_port.h"
+
+#include <stddef.h>
+
+#define COUNTER_HZ UINT32_C(1000000)
+
+typedef enum {
+    WAIT_RISE,
+    WAIT_FALL,
+    WAIT_CLOSING_RISE
+} capture_state_t;
+
+typedef struct {
+    uint16_t period;
+    uint16_t high;
+    bool valid;
+} sample_ticks_t;
+
+static capture_state_t state;
+static uint16_t opening_rise;
+static uint16_t falling_edge;
+static volatile sample_ticks_t latest;
+
+static uint16_t elapsed(uint16_t later, uint16_t earlier)
+{
+    return (uint16_t)((uint32_t)later - (uint32_t)earlier);
+}
+
+bool tim3_capture_init(uint32_t timer_clock_hz)
+{
+    uint32_t divider = timer_clock_hz / COUNTER_HZ;
+    if (divider == 0U || divider > UINT32_C(65536) || timer_clock_hz % COUNTER_HZ != 0U) {
+        return false;
+    }
+
+    tim3_port_reset();
+    state = WAIT_RISE;
+    latest.valid = false;
+
+    /* Reset CR1 and SMCR select continuous upcounting from the internal clock. */
+    TIM3->PSC = divider - 1U;
+    TIM3->ARR = UINT16_MAX;
+    tim3_port_load_prescaler();
+
+    /* CC1S=01 (direct TI1), CC2S=10 (indirect TI1). Filter and IC prescalers are zero. */
+    TIM3->CCMR1 = TIM_CCMR1_CC1S_0 | TIM_CCMR1_CC2S_1;
+    TIM3->DIER = TIM_DIER_CC1IE | TIM_DIER_CC2IE;
+    tim3_port_enable_irq();
+    TIM3->CR1 = TIM_CR1_CEN;
+    TIM3->CCER = TIM_CCER_CC1E | TIM_CCER_CC2E | TIM_CCER_CC2P;
+    return true;
+}
+
+static void on_rising(uint16_t tick)
+{
+    if (state == WAIT_CLOSING_RISE) {
+        uint16_t period = elapsed(tick, opening_rise);
+        uint16_t high = elapsed(falling_edge, opening_rise);
+        if (high > 0U && high < period) {
+            latest.period = period;
+            latest.high = high;
+            latest.valid = true;
+        }
+    }
+
+    opening_rise = tick;
+    state = WAIT_FALL;
+}
+
+static void on_falling(uint16_t tick)
+{
+    if (state == WAIT_FALL) {
+        falling_edge = tick;
+        state = WAIT_CLOSING_RISE;
+    } else {
+        state = WAIT_RISE;
+    }
+}
+
+void tim3_capture_irq(void)
+{
+    const uint32_t pending = TIM3->SR;
+    const bool has_rise = (pending & TIM_SR_CC1IF) != 0U;
+    const bool has_fall = (pending & TIM_SR_CC2IF) != 0U;
+
+    /* In input mode each CCR read clears its own CCxIF. Leave newly pending
+     * flags for a subsequent IRQ. This milestone assumes no overcapture. */
+    const uint16_t rise = has_rise ? tim3_port_read_ccr1() : 0U;
+    const uint16_t fall = has_fall ? tim3_port_read_ccr2() : 0U;
+
+    if (has_rise && has_fall) {
+        /* Both edges must be less than one wrap old. The older one has the
+         * greater modular age, even when the two captures straddle zero. */
+        const uint16_t now = (uint16_t)TIM3->CNT;
+        const uint16_t rise_age = elapsed(now, rise);
+        const uint16_t fall_age = elapsed(now, fall);
+
+        if (rise_age > fall_age) {
+            on_rising(rise);
+            on_falling(fall);
+        } else if (fall_age > rise_age) {
+            on_falling(fall);
+            on_rising(rise);
+        } else {
+            state = WAIT_RISE;
+        }
+    } else if (has_rise) {
+        on_rising(rise);
+    } else if (has_fall) {
+        on_falling(fall);
+    }
+}
+
+bool tim3_capture_read(tim3_measurement_t *out)
+{
+    if (out == NULL) {
+        return false;
+    }
+
+    const uint32_t previous = tim3_port_mask_interrupts();
+    const sample_ticks_t snapshot = latest;
+    tim3_port_restore_interrupts(previous);
+    if (!snapshot.valid) {
+        return false;
+    }
+
+    out->period_ticks = snapshot.period;
+    out->high_ticks = snapshot.high;
+    out->frequency_hz = (double)COUNTER_HZ / snapshot.period;
+    out->duty_percent = 100.0 * snapshot.high / snapshot.period;
+    return true;
+}

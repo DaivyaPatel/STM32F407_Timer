@@ -1,0 +1,42 @@
+# Local planning and reference material
+/docs/
+/.agents/
+/.codex/
+/.notes/
+/notes/
+/references/
+/private/
+**/PRD.md
+**/prd.md
+**/TICKETS.md
+**/tickets.md
+**/AGENTS.md
+
+# CMake output and local dependencies
+/build*/
+/out/
+/.deps/
+CMakeUserPresets.json
+CMakeCache.txt
+CMakeFiles/
+compile_commands.json
+*.o
+*.obj
+*.a
+*.lib
+*.elf
+*.hex
+*.bin
+*.exe
+*.pdb
+
+# Editor and OS files
+/.vscode/
+/.idea/
+Thumbs.db
+.DS_Store
+
+# Local credentials and environment settings
+/.aws/
+.env
+.env.*
