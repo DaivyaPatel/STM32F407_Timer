@@ -22,7 +22,7 @@ The application sets up the system clock, APB1 divider, and GPIO pin mux before 
 
 Include [`tim3_capture.h`](include/tim3_capture.h) in the application. After configuring the clock tree and input pin, call `tim3_capture_init(timer_clock_hz)` from foreground code. Supply the effective TIM3 kernel clock in hertz. A `true` return means capture is configured at 1 MHz.
 
-On the STM32F407, successful initialization resets the entire TIM3 peripheral and configures its NVIC interrupt. Reserve all TIM3 channels and `TIM3_IRQHandler` for this driver. Use a different timer for application functions that need their own channels or interrupt handling.
+On the STM32F407, the driver disables `TIM3_IRQn` at the NVIC before asserting and releasing `RCC_APB1RSTR.TIM3RST`. This resets the entire TIM3 peripheral while its interrupt handler is disabled. Reserve all TIM3 channels and `TIM3_IRQHandler` for this driver. [RM0090 APB1 peripheral reset](https://www.st.com/resource/en/reference_manual/rm0090-stm32f407-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=239)
 
 Call initialization and polling serially from one foreground context, such as the main loop. Pass a `tim3_measurement_t` output to `tim3_capture_read(&sample)`. It returns `false` and leaves the output untouched until the first valid rise–fall–rise cycle completes. A `true` return means it copied the latest complete sample, which may be the same sample as on the previous read.
 
