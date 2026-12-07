@@ -89,8 +89,9 @@ static bool channel_accepts(uint32_t selection, uint32_t channel_bits,
     const bool mapped = (selection == 1U && input == direct) ||
                         (selection == 2U && input == indirect);
     const bool enabled = (channel_bits & TIM_CCER_CC1E) != 0U;
-    const bool falling = (channel_bits & TIM_CCER_CC1P) != 0U;
-    return mapped && enabled && (falling == (edge == TIM3_MODEL_FALLING));
+    const uint32_t polarity = channel_bits & (TIM_CCER_CC1NP | TIM_CCER_CC1P);
+    const uint32_t expected = edge == TIM3_MODEL_FALLING ? TIM_CCER_CC1P : 0U;
+    return mapped && enabled && polarity == expected;
 }
 
 static void latch(uint32_t *ccr, uint32_t capture_flag, uint32_t overcapture_flag)

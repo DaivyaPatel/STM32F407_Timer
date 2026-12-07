@@ -25,8 +25,10 @@
 #define TIM_CCMR1_IC2F    (UINT32_C(15) << 12)
 #define TIM_CCER_CC1E     (UINT32_C(1) << 0)
 #define TIM_CCER_CC1P     (UINT32_C(1) << 1)
+#define TIM_CCER_CC1NP    (UINT32_C(1) << 3)
 #define TIM_CCER_CC2E     (UINT32_C(1) << 4)
 #define TIM_CCER_CC2P     (UINT32_C(1) << 5)
+#define TIM_CCER_CC2NP    (UINT32_C(1) << 7)
 
 typedef struct {
     uint32_t CR1, DIER, SR, CCMR1, CCER, CNT, PSC, ARR, CCR1, CCR2;
