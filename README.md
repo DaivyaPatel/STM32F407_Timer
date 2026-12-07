@@ -22,6 +22,8 @@ Include [`tim3_capture.h`](include/tim3_capture.h) in the application. After con
 
 Poll `tim3_capture_read(&sample)` from foreground code with a `tim3_measurement_t` output. It returns `false` and leaves the output untouched until the first valid rise–fall–rise cycle completes. A `true` return means it copied the latest complete sample, which may be the same sample as on the previous read.
 
+The sample reports `period_ticks` and `high_ticks` as integer counter ticks, `frequency_hz` in cycles per second, and `duty_percent` on a 0–100 scale. A signal that is high for 30% of its period returns `duty_percent = 30.0`.
+
 ## Build the native test executable
 
 Run from the repository root in PowerShell with CMake and MinGW-w64 on `PATH`.
