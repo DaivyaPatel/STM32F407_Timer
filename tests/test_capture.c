@@ -154,6 +154,32 @@ static void test_pending(void)
     CHECK(tim3_model_capture_reads().ccr2 == 2U);
 }
 
+static void test_empty_irq(void)
+{
+    start();
+    tim3_capture_irq();
+    expect_empty();
+    CHECK(tim3_model_capture_reads().ccr1 == 0U);
+    CHECK(tim3_model_capture_reads().ccr2 == 0U);
+
+    rise(65400U);
+    fall(65700U);
+    CHECK(TIM3->SR == TIM_SR_UIF);
+    CHECK(!tim3_model_irq_pending());
+    tim3_capture_irq();
+    expect_empty();
+    CHECK(TIM3->SR == TIM_SR_UIF);
+    CHECK(tim3_model_capture_reads().ccr1 == 1U);
+    CHECK(tim3_model_capture_reads().ccr2 == 1U);
+
+    rise(66400U);
+    expect_sample(1000U, 300U, 1000.0, 30.0);
+    tim3_capture_irq();
+    CHECK(tim3_model_capture_reads().ccr1 == 2U);
+    CHECK(tim3_model_capture_reads().ccr2 == 1U);
+    expect_sample(1000U, 300U, 1000.0, 30.0);
+}
+
 static void test_routing(void)
 {
     start();
@@ -316,7 +342,8 @@ int main(int argc, char **argv)
     } tests[] = {
         {"clean", test_clean}, {"wrap", test_wrap}, {"mid_pulse", test_mid_pulse},
         {"duty_change", test_duty_change}, {"pending", test_pending},
-        {"routing", test_routing}, {"limits", test_limits}, {"clock", test_clock}
+        {"routing", test_routing}, {"limits", test_limits}, {"clock", test_clock},
+        {"empty_irq", test_empty_irq}
     };
 
     CHECK(argc == 2);
