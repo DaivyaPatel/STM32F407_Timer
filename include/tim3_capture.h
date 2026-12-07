@@ -11,12 +11,17 @@ typedef struct {
     double duty_percent;
 } tim3_measurement_t;
 
-/* Call from foreground. Claims TIM3 exclusively. The caller sets the TI1 pin
- * mux and supplies the live TIM3 kernel clock. A rejected clock changes nothing.
- * A successful init resets the timer and clears the previous measurement. */
+/* Call from foreground with the effective TIM3 kernel clock in hertz, before
+ * the timer prescaler. Returns true when capture is configured at 1 MHz,
+ * or false if that clock cannot produce an exact 1 MHz counter rate.
+ * Claims TIM3 exclusively. The caller sets the TI1 pin mux.
+ * A successful init resets the timer and clears the previous measurement.
+ * A rejected clock changes nothing. */
 bool tim3_capture_init(uint32_t timer_clock_hz);
 
-/* Foreground snapshot. Returns false before a completed cycle or for NULL.
+/* Call from foreground to copy the latest complete measurement into out.
+ * Returns true after copying a sample. Returns false before the first complete
+ * rise-fall-rise cycle or for NULL and leaves the output untouched.
  * The latest sample remains available until replaced or successfully reinitialized. */
 bool tim3_capture_read(tim3_measurement_t *out);
 
