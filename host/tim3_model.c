@@ -4,6 +4,7 @@
 tim3_model_registers_t tim3_model_registers;
 static uint64_t model_time;
 static bool irq_enabled;
+static tim3_model_read_counts_t capture_reads;
 static bool prescaler_loaded_while_disabled;
 
 void tim3_model_reset(void)
@@ -16,6 +17,7 @@ void tim3_port_reset(void)
 {
     tim3_model_registers = (tim3_model_registers_t){.ARR = UINT16_MAX};
     irq_enabled = false;
+    capture_reads = (tim3_model_read_counts_t){0};
     prescaler_loaded_while_disabled = false;
 }
 
@@ -52,14 +54,21 @@ void tim3_port_write_ccmr1(uint32_t value)
     TIM3->CCMR1 = (TIM3->CCMR1 & locked) | (value & ~locked);
 }
 
+tim3_model_read_counts_t tim3_model_capture_reads(void)
+{
+    return capture_reads;
+}
+
 uint16_t tim3_port_read_ccr1(void)
 {
+    ++capture_reads.ccr1;
     TIM3->SR &= ~TIM_SR_CC1IF;
     return (uint16_t)TIM3->CCR1;
 }
 
 uint16_t tim3_port_read_ccr2(void)
 {
+    ++capture_reads.ccr2;
     TIM3->SR &= ~TIM_SR_CC2IF;
     return (uint16_t)TIM3->CCR2;
 }
