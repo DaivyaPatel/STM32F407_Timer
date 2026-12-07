@@ -4,6 +4,8 @@
 tim3_model_registers_t tim3_model_registers;
 static uint64_t model_time;
 static bool irq_enabled;
+static uint32_t primask;
+static void (*after_unmask)(void);
 static void (*after_status_read)(void);
 static tim3_model_read_counts_t capture_reads;
 static bool prescaler_loaded_while_disabled;
@@ -11,6 +13,8 @@ static bool prescaler_loaded_while_disabled;
 void tim3_model_reset(void)
 {
     model_time = 0U;
+    primask = 0U;
+    after_unmask = 0;
     tim3_port_reset();
 }
 
@@ -21,6 +25,29 @@ void tim3_port_reset(void)
     after_status_read = 0;
     capture_reads = (tim3_model_read_counts_t){0};
     prescaler_loaded_while_disabled = false;
+}
+
+void tim3_model_after_next_unmask(void (*action)(void))
+{
+    after_unmask = action;
+}
+
+uint32_t tim3_port_mask_interrupts(void)
+{
+    const uint32_t previous = primask;
+    primask = 1U;
+    return previous;
+}
+
+void tim3_port_restore_interrupts(uint32_t previous)
+{
+    const uint32_t masked = primask;
+    primask = previous;
+    if (masked && !primask && after_unmask) {
+        void (*action)(void) = after_unmask;
+        after_unmask = 0;
+        action();
+    }
 }
 
 void tim3_port_enable_irq(void)

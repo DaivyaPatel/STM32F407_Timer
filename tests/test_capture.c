@@ -382,6 +382,37 @@ static void test_limits(void)
     expect_empty();
 }
 
+static void test_snapshot(void)
+{
+    start();
+    rise(100U);
+    fall(400U);
+    rise(1100U);
+    fall(2600U);
+    edge(3100U, TIM3_MODEL_RISING);
+
+    /* A caller already holding the mask must keep it across a nested read. */
+    const uint32_t previous = tim3_port_mask_interrupts();
+    CHECK(previous == 0U);
+    tim3_model_after_next_unmask(service);
+    expect_sample(1000U, 300U, 1000.0, 30.0);
+    CHECK(tim3_model_irq_pending());
+    tim3_port_restore_interrupts(previous);
+    CHECK(!tim3_model_irq_pending());
+    expect_sample(2000U, 1500U, 500.0, 75.0);
+
+    /* Publish a different period and high time as the reader restores PRIMASK,
+     * before it converts its local snapshot into frequency and duty. */
+    fall(3300U);
+    edge(3600U, TIM3_MODEL_RISING);
+    tim3_model_after_next_unmask(service);
+    expect_sample(2000U, 1500U, 500.0, 75.0);
+    CHECK(!tim3_model_irq_pending());
+    expect_sample(500U, 200U, 2000.0, 40.0);
+    CHECK(!tim3_capture_read(NULL));
+    expect_sample(500U, 200U, 2000.0, 40.0);
+}
+
 static void test_clock(void)
 {
     start();
@@ -458,7 +489,7 @@ int main(int argc, char **argv)
         {"routing", test_routing}, {"limits", test_limits}, {"clock", test_clock},
         {"empty_irq", test_empty_irq}, {"late_capture", test_late_capture},
         {"cycle_transitions", test_cycle_transitions}, {"invalid_cycles", test_invalid_cycles},
-        {"period_alias", test_period_alias}
+        {"period_alias", test_period_alias}, {"snapshot", test_snapshot}
     };
 
     CHECK(argc == 2);

@@ -71,7 +71,11 @@ Peripheral reset clears old status flags. The driver keeps `CR1.URS` set so the 
 
 ST's STM32F407 GCC startup vector names `TIM3_IRQHandler` and supplies a weak alias to `Default_Handler`. The driver's target adapter defines the strong `TIM3_IRQHandler` and forwards to `tim3_capture_irq()`. When linking a firmware image, check that its map resolves this symbol to `tim3_stm32f407.c`. [ST startup vector and weak handlers](https://github.com/STMicroelectronics/cmsis-device-f4/blob/master/Source/Templates/gcc/startup_stm32f407xx.s)
 
-The shared handler publishes `period_ticks` and `high_ticks` as integer counter ticks. `tim3_capture_read()` copies the tick pair while interrupts are masked, restores the previous interrupt state, and then computes the physical units in foreground code.
+The ISR publishes two 16-bit tick counts and a validity flag when a rising edge closes a valid cycle. Successful foreground initialization clears the flag while TIM3 interrupt service is disabled. The ISR uses integer arithmetic and performs no allocation or logging.
+
+On Cortex-M4, `tim3_capture_read()` saves `PRIMASK`, masks interrupts, copies the two counts and flag, and restores the saved mask. A caller that entered with interrupts masked keeps them masked. Frequency and duty are calculated from the local copy after restoration, so a newer interrupt can publish both counts without changing the result of the read already in progress.
+
+The native fixtures drive the reader and ISR serially. The `snapshot` test services a pending closing edge at the simulated unmask operation. The interrupted read returns the earlier cycle in full and the next poll returns the newer cycle. The same fixture checks that a nested read respects an already-masked caller.
 
 | Output | Calculation | Example with 1,000 period ticks and 300 high ticks |
 | --- | --- | --- |

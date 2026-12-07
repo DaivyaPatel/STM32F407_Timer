@@ -44,14 +44,7 @@ uint16_t tim3_port_read_ccr1(void);
 uint16_t tim3_port_read_ccr2(void);
 
 /* Host callers advance time and service IRQs serially. */
-static inline uint32_t tim3_port_mask_interrupts(void)
-{
-    return 0U;
-}
-
-static inline void tim3_port_restore_interrupts(uint32_t previous)
-{
-    (void)previous;
-}
+uint32_t tim3_port_mask_interrupts(void);
+void tim3_port_restore_interrupts(uint32_t previous);
 
 #endif
