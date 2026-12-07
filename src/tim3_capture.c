@@ -50,8 +50,8 @@ bool tim3_capture_init(uint32_t timer_clock_hz)
     TIM3->ARR = UINT16_MAX;
     tim3_port_load_prescaler();
 
-    /* CC1S=01 (direct TI1), CC2S=10 (indirect TI1). Filter and IC prescalers are zero. */
-    TIM3->CCMR1 = TIM_CCMR1_CC1S_0 | TIM_CCMR1_CC2S_1;
+    /* Reset leaves CC1E and CC2E clear so both input selections are writable. */
+    tim3_port_write_ccmr1(TIM_CCMR1_CC1S_0 | TIM_CCMR1_CC2S_1);
     TIM3->DIER = TIM_DIER_CC1IE | TIM_DIER_CC2IE;
     tim3_port_enable_irq();
     TIM3->CR1 = TIM_CR1_URS | TIM_CR1_CEN;

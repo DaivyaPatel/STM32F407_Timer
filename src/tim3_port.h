@@ -14,6 +14,11 @@ static inline void tim3_port_load_prescaler(void)
     TIM3->EGR = TIM_EGR_UG;
 }
 
+static inline void tim3_port_write_ccmr1(uint32_t value)
+{
+    TIM3->CCMR1 = value;
+}
+
 static inline uint16_t tim3_port_read_ccr1(void)
 {
     return (uint16_t)TIM3->CCR1;

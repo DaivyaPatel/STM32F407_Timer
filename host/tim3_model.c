@@ -40,6 +40,18 @@ bool tim3_model_prescaler_loaded_while_disabled(void)
     return prescaler_loaded_while_disabled;
 }
 
+void tim3_port_write_ccmr1(uint32_t value)
+{
+    uint32_t locked = 0U;
+    if ((TIM3->CCER & TIM_CCER_CC1E) != 0U) {
+        locked |= TIM_CCMR1_CC1S;
+    }
+    if ((TIM3->CCER & TIM_CCER_CC2E) != 0U) {
+        locked |= TIM_CCMR1_CC2S;
+    }
+    TIM3->CCMR1 = (TIM3->CCMR1 & locked) | (value & ~locked);
+}
+
 uint16_t tim3_port_read_ccr1(void)
 {
     TIM3->SR &= ~TIM_SR_CC1IF;
