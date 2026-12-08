@@ -108,6 +108,8 @@ A clean Windows Release build with CMake 4.2.3, MinGW-w64 GCC 15.1.0, and GNU Ma
 
 Native execution models timer behavior. GPIO alternate-function setup, the actual timer clock, and interrupt timing are board-level checks.
 
+To follow the wrap test through the code, start at the TI1 fall at tick 65,700. In `tim3_model_edge()`, the indirect CH2 mapping and falling polarity select that edge. The model latches 164 in `CCR2` and sets `CC2IF`. The fixture calls `tim3_capture_irq()`, which reads `CCR2` to acknowledge the capture. `on_falling()` saves 164 alongside the opening rise of 65,400 and waits for the closing rise. When CH1 captures 864, `on_rising()` publishes 1,000 period ticks and 300 high ticks. The foreground call to `tim3_capture_read()` copies the pair and converts it to 1,000 Hz and 30%. [Wrap fixture](tests/test_capture.c) · [Timer model](host/tim3_model.c) · [Capture driver](src/tim3_capture.c)
+
 Run `ctest --test-dir build-native-release -R '^clean$' -V` to trace the baseline result. TI1 rises at tick 100, falls at 400, and rises again at 1,100. A foreground read still reports unavailable while that final capture awaits interrupt service. Once the ISR runs, the period is 1,100 − 100 = 1,000 ticks and the high time is 400 − 100 = 300 ticks, giving 1,000 Hz at 30% duty.
 
 The `clock` case also exercises reinitialization during an active cycle. It checks that capture continues after a rejected clock and starts a new cycle after successful reinitialization. Run it with `ctest --test-dir build-native-release -R clock --output-on-failure`.
