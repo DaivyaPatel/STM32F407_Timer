@@ -46,6 +46,8 @@ If acquisition starts while TI1 is already high, the first observed fall has no 
 
 ### Recovery after missed edges
 
+Run `ctest --test-dir build-native-release -R missed_ -V` to replay two interrupted waveforms around counter rollover. Both start with a published 30% sample. After a missed fall, the closing rise at tick 66,400 publishes 75%. After a missed rise, the closing rise at tick 67,000 publishes 25%. Both tests poll before servicing the closing capture to check that the previous sample is still available.
+
 Two consecutive rises make the second rise the new opening timestamp. Two consecutive falls discard the partial cycle and leave the driver waiting for the next rise. If opposite edges arrive in one interrupt batch with equal timestamps, their order is ambiguous. The driver discards both and waits for a later rise. In each case the last complete sample stays readable until a fall and closing rise complete a cycle from the new opening rise. The rejected-batch counter counts only overwrites reported by TIM3's overcapture flags.
 
 Some losses leave a valid-looking sequence. Suppose a 1 kHz input rises at ticks 100, 1,100 and 2,100 and falls at 400 and 1,400. If the rise at 1,100 and fall at 1,400 never reach the capture inputs, the observed edges are rise 100, fall 400, rise 2,100. A genuine 500 Hz signal at 15% duty produces the same observations. The driver therefore reports 2,000 period ticks and 300 high ticks. An application measuring a generator set to 1 kHz can flag that period using the generator's specified tolerance. The general-purpose driver accepts variable-frequency inputs within its supported period range.
@@ -122,7 +124,7 @@ ctest --test-dir build-native-release --output-on-failure
 ctest --test-dir build-native-release -R '^wrap$' -V
 ```
 
-A Windows Release build with CMake 4.2.3, MinGW-w64 GCC 15.1.0, and GNU Make 4.4.1 passed all 20 scenarios. The verbose wrap run printed `period=1000 ticks, high=300 ticks, frequency=1000 Hz, duty=30%`. Fixture checks stay active in Release and report the source file, line, and failing condition.
+A Windows Release build with CMake 4.2.3, MinGW-w64 GCC 15.1.0, and GNU Make 4.4.1 passed all 22 scenarios. The verbose wrap run printed `period=1000 ticks, high=300 ticks, frequency=1000 Hz, duty=30%`. Fixture checks stay active in Release and report the source file, line, and failing condition.
 
 Native execution models timer behavior. GPIO alternate-function setup, the actual timer clock, and interrupt timing are board-level checks.
 
