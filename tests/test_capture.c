@@ -67,12 +67,16 @@ static void expect_sample(uint16_t period, uint16_t high, double hz, double duty
 static void test_clean(void)
 {
     start();
+    CHECK(TIM3->PSC == 83U); /* 84 MHz / (83 + 1) = 1 MHz. */
     expect_empty();
     rise(100U);
     expect_empty();
     fall(400U);
     expect_empty();
-    rise(1100U);
+    edge(1100U, TIM3_MODEL_RISING);
+    CHECK(tim3_model_irq_pending() && TIM3->CCR1 == 1100U);
+    expect_empty();
+    service();
     expect_sample(1000U, 300U, 1000.0, 30.0);
 }
 

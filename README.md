@@ -102,4 +102,6 @@ A clean Windows Release build with CMake 4.2.3, MinGW-w64 GCC 15.1.0, and GNU Ma
 
 Native execution models timer behavior. GPIO alternate-function setup, the actual timer clock, and interrupt timing are board-level checks.
 
+Run `ctest --test-dir build-native-release -R '^clean$' -V` to trace the baseline result. TI1 rises at tick 100, falls at 400, and rises again at 1,100. A foreground read still reports unavailable while that final capture awaits interrupt service. Once the ISR runs, the period is 1,100 − 100 = 1,000 ticks and the high time is 400 − 100 = 300 ticks, giving 1,000 Hz at 30% duty.
+
 The `clock` case also exercises reinitialization during an active cycle. It checks that capture continues after a rejected clock and starts a new cycle after successful reinitialization. Run it with `ctest --test-dir build-native-release -R clock --output-on-failure`.
