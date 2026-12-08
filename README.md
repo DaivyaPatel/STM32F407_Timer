@@ -30,6 +30,8 @@ Reads return the last complete sample while a new cycle is being acquired or a c
 
 ### Why the period must fit within one counter wrap
 
+In the `wrap` test, TI1 rises at absolute tick 65,400 (`CCR1 = 65400`), falls at 65,700 (`CCR2 = 164`), and rises again at 66,400 (`CCR1 = 864`). From the opening rise it takes 65,536 − 65,400 = 136 ticks to reach zero. The high time is therefore 136 + 164 = **300 ticks**, and the period is 136 + 864 = **1,000 ticks**. At 1 MHz this gives 1,000 Hz and 30% duty. The overflow flag stays set while the ISR acknowledges each capture by reading its CCR.
+
 The driver subtracts two counter values in unsigned 32-bit arithmetic and converts the difference to 16 bits. This gives the elapsed interval modulo 65,536. Positive intervals of 1 through 65,535 ticks are unambiguous under the one-wrap limit. A PWM measurement needs at least one high tick and one low tick, so its supported period is **2 through 65,535 ticks**.
 
 Consider edges at absolute ticks 100, 400, and 1,100. Extending the low phase by one wrap moves the closing rise to 66,636. Both waveforms produce the same three capture values (100, 400, 1,100), although their true periods are 1,000 and 66,536 ticks. The driver reports 1,000 period ticks for either input. Only the host stimulus knows the absolute edge times. Applications must enforce the period limit when interpreting a measurement.
