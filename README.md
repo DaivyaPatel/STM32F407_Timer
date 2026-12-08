@@ -18,6 +18,14 @@ When both capture flags are pending, the ISR reads `CNT` once and computes each 
 
 Each ISR invocation uses its initial status snapshot. If the other channel captures an edge between that snapshot and the selected capture-register read, its flag stays pending for the next invocation. The target acknowledges capture through the peripheral's CCR read side effect. The native model emulates that side effect in RAM and exercises this timing in the `late_capture` test.
 
+### Recovery after a capture register is overwritten
+
+After consuming the selected CCRs, the ISR reads SR again. Either `CC1OF` or `CC2OF` means an unread capture was overwritten. The ISR discards the entire batch and partial cycle. It acknowledges the observed overcapture bits with one direct SR write. TIM3's writable flag mask is `0x1E5F` (bits 0–4, 6, and 9–12). The write puts zeros in the observed overcapture positions, ones in the other flag positions, and zeros in reserved positions. [RM0090 §18.4.5, TIM2–TIM5 status register](https://www.keil.com/dd/docs/datashts/st/stm32f4xx/dm00031020.pdf#page=618)
+
+Repeated overwrites can share one sticky bit, including an overwrite coincident with acknowledgment. Software cannot count those losses from SR. After acknowledgment the ISR records which latches are already pending. On the next service it reads and discards those timestamps since they may belong to the damaged interval. A subsequent clean rise can open a new cycle. The `overcapture` test exercises this recovery and checks that unrelated flags survive acknowledgment.
+
+A successful `tim3_capture_read()` returns the last complete cycle. Its `overcapture_since_sample` field is true if an overwrite was observed since that cycle was published. It clears on the next valid publication. Before the first complete cycle, reads return false even if an overwrite has occurred.
+
 ### How edges form one PWM cycle
 
 | Acquisition state and retained timestamps | Rising edge | Falling edge |
@@ -77,7 +85,7 @@ Peripheral reset clears old status flags. The driver keeps `CR1.URS` set so the 
 
 ST's STM32F407 GCC startup vector names `TIM3_IRQHandler` and supplies a weak alias to `Default_Handler`. The driver's target adapter defines the strong `TIM3_IRQHandler` and forwards to `tim3_capture_irq()`. When linking a firmware image, check that its map resolves this symbol to `tim3_stm32f407.c`. [ST startup vector and weak handlers](https://github.com/STMicroelectronics/cmsis-device-f4/blob/master/Source/Templates/gcc/startup_stm32f407xx.s)
 
-The ISR publishes two 16-bit tick counts and a validity flag when a rising edge closes a valid cycle. Successful foreground initialization clears the flag while TIM3 interrupt service is disabled. The ISR uses integer arithmetic and performs no allocation or logging.
+The ISR publishes two 16-bit tick counts and a validity flag when a rising edge closes a valid cycle. It clears the sample's overcapture indicator at publication. Successful foreground initialization clears both flags while TIM3 interrupt service is disabled. The ISR uses integer arithmetic and performs no allocation or logging.
 
 On Cortex-M4, `tim3_capture_read()` saves `PRIMASK`, masks interrupts, copies the two counts and flag, and restores the saved mask. A caller that entered with interrupts masked keeps them masked. Frequency and duty are calculated from the local copy after restoration, so a newer interrupt can publish both counts without changing the result of the read already in progress.
 
@@ -104,7 +112,7 @@ ctest --test-dir build-native-release --output-on-failure
 ctest --test-dir build-native-release -R '^wrap$' -V
 ```
 
-A clean Windows Release build with CMake 4.2.3, MinGW-w64 GCC 15.1.0, and GNU Make 4.4.1 passed all 16 scenarios. The verbose wrap run printed `period=1000 ticks, high=300 ticks, frequency=1000 Hz, duty=30%`. Fixture checks stay active in Release and report the source file, line, and failing condition.
+A Windows Release build with CMake 4.2.3, MinGW-w64 GCC 15.1.0, and GNU Make 4.4.1 passed all 17 scenarios. The verbose wrap run printed `period=1000 ticks, high=300 ticks, frequency=1000 Hz, duty=30%`. Fixture checks stay active in Release and report the source file, line, and failing condition.
 
 Native execution models timer behavior. GPIO alternate-function setup, the actual timer clock, and interrupt timing are board-level checks.
 

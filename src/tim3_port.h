@@ -13,6 +13,11 @@ static inline uint32_t tim3_port_read_status(void)
     return TIM3->SR;
 }
 
+static inline void tim3_port_write_status(uint32_t value)
+{
+    TIM3->SR = value;
+}
+
 static inline void tim3_port_load_prescaler(void)
 {
     /* Transfer the buffered PSC value before starting the counter or capture. */

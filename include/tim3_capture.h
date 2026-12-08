@@ -9,6 +9,7 @@ typedef struct {
     uint16_t high_ticks;   /* Counter ticks from opening rise to falling edge. */
     double frequency_hz; /* PWM frequency in hertz (cycles per second). */
     double duty_percent; /* Percentage of the period spent high (0 to 100). */
+    bool overcapture_since_sample; /* Lost capture since this cycle was published. */
 } tim3_measurement_t;
 
 /* Call init and read serially from a single foreground context, such as the

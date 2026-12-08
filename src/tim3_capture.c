@@ -4,6 +4,10 @@
 #include <stddef.h>
 
 #define COUNTER_HZ UINT32_C(1000000)
+/* RM0090 section 18.4.5, TIM2-TIM5 SR. Reserved bits have reset value zero. */
+#define TIM3_SR_WRITABLE (TIM_SR_UIF | TIM_SR_CC1IF | TIM_SR_CC2IF | TIM_SR_CC3IF | \
+                          TIM_SR_CC4IF | TIM_SR_TIF | TIM_SR_CC1OF | TIM_SR_CC2OF | \
+                          TIM_SR_CC3OF | TIM_SR_CC4OF)
 
 typedef enum {
     WAIT_RISE,
@@ -15,9 +19,11 @@ typedef struct {
     uint16_t period;
     uint16_t high;
     bool valid;
+    bool overcapture_since_sample;
 } sample_ticks_t;
 
 static capture_state_t state;
+static uint32_t discard_pending;
 static uint16_t opening_rise;
 static uint16_t falling_edge;
 static volatile sample_ticks_t latest;
@@ -42,7 +48,9 @@ bool tim3_capture_init(uint32_t timer_clock_hz)
 
     tim3_port_reset();
     state = WAIT_RISE;
+    discard_pending = 0U;
     latest.valid = false;
+    latest.overcapture_since_sample = false;
 
     /* Load the prescaler with UG while limiting UIF to counter overflow. */
     TIM3->CR1 = TIM_CR1_URS;
@@ -70,6 +78,7 @@ static void on_rising(uint16_t tick)
             latest.period = period;
             latest.high = high;
             latest.valid = true;
+            latest.overcapture_since_sample = false;
         }
     }
 
@@ -90,13 +99,23 @@ static void on_falling(uint16_t tick)
 void tim3_capture_irq(void)
 {
     const uint32_t pending = tim3_port_read_status();
-    const bool has_rise = (pending & TIM_SR_CC1IF) != 0U;
-    const bool has_fall = (pending & TIM_SR_CC2IF) != 0U;
+    const uint16_t rise = (pending & TIM_SR_CC1IF) ? tim3_port_read_ccr1() : 0U;
+    const uint16_t fall = (pending & TIM_SR_CC2IF) ? tim3_port_read_ccr2() : 0U;
+    const uint32_t overcapture = tim3_port_read_status() & (TIM_SR_CC1OF | TIM_SR_CC2OF);
+    if (overcapture != 0U) {
+        state = WAIT_RISE;
+        latest.overcapture_since_sample = true;
+        tim3_port_write_status(TIM3_SR_WRITABLE & ~overcapture);
+        /* A pending timestamp can predate the acknowledgment. Leave its IF
+         * intact and drain that latch on the next invocation. */
+        discard_pending = tim3_port_read_status() & (TIM_SR_CC1IF | TIM_SR_CC2IF);
+        return;
+    }
 
-    /* In input mode each CCR read clears its own CCxIF. Leave newly pending
-     * flags for a subsequent IRQ. This milestone assumes no overcapture. */
-    const uint16_t rise = has_rise ? tim3_port_read_ccr1() : 0U;
-    const uint16_t fall = has_fall ? tim3_port_read_ccr2() : 0U;
+    const uint32_t usable = pending & ~discard_pending;
+    discard_pending &= ~pending;
+    const bool has_rise = (usable & TIM_SR_CC1IF) != 0U;
+    const bool has_fall = (usable & TIM_SR_CC2IF) != 0U;
 
     if (has_rise && has_fall) {
         /* Both edges must be less than one wrap old. The older one has the
@@ -138,5 +157,6 @@ bool tim3_capture_read(tim3_measurement_t *out)
     out->high_ticks = snapshot.high;
     out->frequency_hz = (double)COUNTER_HZ / snapshot.period;
     out->duty_percent = 100.0 * snapshot.high / snapshot.period;
+    out->overcapture_since_sample = snapshot.overcapture_since_sample;
     return true;
 }
