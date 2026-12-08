@@ -39,7 +39,8 @@ else()
     enable_project_warnings(tim3_capture_tests)
 
     foreach(scenario clean wrap mid_pulse duty_change pending routing limits clock empty_irq late_capture
-                     cycle_transitions invalid_cycles period_alias snapshot model_time model_latches overcapture)
+                     cycle_transitions invalid_cycles period_alias snapshot model_time model_latches overcapture
+                     overcapture_windows dual_overcapture)
         add_test(NAME ${scenario} COMMAND tim3_capture_tests ${scenario})
     endforeach()
 endif()

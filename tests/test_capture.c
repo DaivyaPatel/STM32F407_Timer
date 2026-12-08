@@ -295,6 +295,74 @@ static void test_overcapture(void)
     expect_overcapture(false);
 }
 
+static void overwrite_unread_fall(void)
+{
+    CHECK(TIM3->SR == TIM_SR_CC2IF);
+    edge(2500U, TIM3_MODEL_FALLING);
+    CHECK(TIM3->CCR2 == 2500U && TIM3->SR == (TIM_SR_CC2IF | TIM_SR_CC2OF));
+}
+
+static void overwrite_rise_before_ack(void)
+{
+    CHECK(TIM3->SR == TIM_SR_CC2OF);
+    edge(3000U, TIM3_MODEL_RISING);
+    edge(3100U, TIM3_MODEL_RISING);
+    CHECK(TIM3->CCR1 == 3100U);
+    CHECK(TIM3->SR == (TIM_SR_CC1IF | TIM_SR_CC1OF | TIM_SR_CC2OF));
+}
+
+static void test_overcapture_windows(void)
+{
+    start();
+    rise(100U);
+    fall(400U);
+    rise(1100U);
+    fall(1850U);
+    edge(2100U, TIM3_MODEL_RISING);
+    edge(2400U, TIM3_MODEL_FALLING);
+    tim3_model_after_next_ccr1_read(overwrite_unread_fall);
+    tim3_model_before_next_status_write(overwrite_rise_before_ack);
+    tim3_capture_irq();
+    CHECK(TIM3->SR == (TIM_SR_CC1IF | TIM_SR_CC1OF));
+    CHECK(tim3_capture_rejected_batches() == 1U);
+    expect_sample(1000U, 300U, 1000.0, 30.0);
+    expect_overcapture(true);
+    service();
+    CHECK(TIM3->SR == 0U && tim3_capture_rejected_batches() == 2U);
+    rise(4000U);
+    fall(4250U);
+    rise(5000U);
+    expect_sample(1000U, 250U, 1000.0, 25.0);
+    CHECK(tim3_capture_rejected_batches() == 2U);
+}
+
+static void test_dual_overcapture(void)
+{
+    start();
+    edge(65400U, TIM3_MODEL_RISING);
+    edge(65500U, TIM3_MODEL_FALLING);
+    edge(65700U, TIM3_MODEL_RISING);
+    edge(65800U, TIM3_MODEL_FALLING);
+    CHECK(TIM3->CCR1 == 164U && TIM3->CCR2 == 264U);
+    CHECK(TIM3->SR == (TIM_SR_UIF | TIM_SR_CC1IF | TIM_SR_CC2IF |
+                       TIM_SR_CC1OF | TIM_SR_CC2OF));
+    const uint32_t previous = tim3_port_mask_interrupts();
+    tim3_model_after_next_unmask(service);
+    CHECK(tim3_capture_rejected_batches() == 0U);
+    CHECK(tim3_model_irq_pending());
+    tim3_port_restore_interrupts(previous);
+    CHECK(tim3_capture_rejected_batches() == 1U && TIM3->SR == TIM_SR_UIF);
+    expect_empty();
+
+    edge(66000U, TIM3_MODEL_RISING);
+    edge(66100U, TIM3_MODEL_RISING);
+    tim3_model_after_next_unmask(service);
+    CHECK(tim3_capture_rejected_batches() == 1U); /* ISR ran after the copy. */
+    CHECK(tim3_capture_rejected_batches() == 2U);
+    CHECK(!tim3_capture_init(0U) && tim3_capture_rejected_batches() == 2U);
+    CHECK(tim3_capture_init(84000000U) && tim3_capture_rejected_batches() == 0U);
+}
+
 static void test_empty_irq(void)
 {
     start();
@@ -638,7 +706,8 @@ int main(int argc, char **argv)
         {"cycle_transitions", test_cycle_transitions}, {"invalid_cycles", test_invalid_cycles},
         {"period_alias", test_period_alias}, {"snapshot", test_snapshot},
         {"model_time", test_model_time}, {"model_latches", test_model_latches},
-        {"overcapture", test_overcapture}
+        {"overcapture", test_overcapture}, {"overcapture_windows", test_overcapture_windows},
+        {"dual_overcapture", test_dual_overcapture}
     };
 
     CHECK(argc == 2);

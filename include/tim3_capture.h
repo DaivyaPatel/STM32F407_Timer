@@ -36,6 +36,11 @@ bool tim3_capture_init(uint32_t timer_clock_hz);
  * The latest sample remains available until replaced or successfully reinitialized. */
 bool tim3_capture_read(tim3_measurement_t *out);
 
+/* Foreground snapshot of IRQ batches discarded for overcapture. Saturates at
+ * UINT32_MAX and resets on successful initialization. Available before the
+ * first measurement. Each batch counts once even if both latches overflow. */
+uint32_t tim3_capture_rejected_batches(void);
+
 /* TIM3_IRQHandler calls this routine on target. It is the sole publisher of
  * complete measurements. The host calls it serially when its modeled IRQ is
  * pending. */

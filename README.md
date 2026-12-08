@@ -26,6 +26,10 @@ Repeated overwrites can share one sticky bit, including an overwrite coincident 
 
 A successful `tim3_capture_read()` returns the last complete cycle. Its `overcapture_since_sample` field is true if an overwrite was observed since that cycle was published. It clears on the next valid publication. Before the first complete cycle, reads return false even if an overwrite has occurred.
 
+Call `tim3_capture_rejected_batches()` from foreground to read the cumulative count of ISR batches discarded for overcapture. One batch adds one even when both channels report an overwrite. A sticky flag can cover several lost edges. The counter saturates at `UINT32_MAX` and resets on successful initialization. Polling works before the first valid sample. The getter saves the incoming interrupt mask, copies the count, and restores the mask.
+
+Each ISR invocation reads at most two capture latches. The rejection path reads SR three times and writes it once. It returns with any newly pending capture available for later service, so an active input cannot extend the current invocation through a retry loop. The native fault tests inject edges after the first SR read, between the CCR1 and CCR2 reads, and immediately before the SR acknowledgment write. These are software-visible register access boundaries. On-board IRQ latency still requires measurement.
+
 ### How edges form one PWM cycle
 
 | Acquisition state and retained timestamps | Rising edge | Falling edge |
@@ -112,7 +116,7 @@ ctest --test-dir build-native-release --output-on-failure
 ctest --test-dir build-native-release -R '^wrap$' -V
 ```
 
-A Windows Release build with CMake 4.2.3, MinGW-w64 GCC 15.1.0, and GNU Make 4.4.1 passed all 17 scenarios. The verbose wrap run printed `period=1000 ticks, high=300 ticks, frequency=1000 Hz, duty=30%`. Fixture checks stay active in Release and report the source file, line, and failing condition.
+A Windows Release build with CMake 4.2.3, MinGW-w64 GCC 15.1.0, and GNU Make 4.4.1 passed all 19 scenarios. The verbose wrap run printed `period=1000 ticks, high=300 ticks, frequency=1000 Hz, duty=30%`. Fixture checks stay active in Release and report the source file, line, and failing condition.
 
 Native execution models timer behavior. GPIO alternate-function setup, the actual timer clock, and interrupt timing are board-level checks.
 
