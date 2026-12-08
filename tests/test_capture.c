@@ -237,6 +237,64 @@ static void test_late_capture(void)
     expect_sample(1000U, 300U, 1000.0, 30.0);
 }
 
+static void overwrite_closing_rise(void)
+{
+    edge(2350U, TIM3_MODEL_RISING);
+}
+
+static void late_recovery_rise(void)
+{
+    edge(68500U, TIM3_MODEL_RISING);
+}
+
+static void expect_overcapture(bool expected)
+{
+    tim3_measurement_t sample;
+    CHECK(tim3_capture_read(&sample));
+    CHECK(sample.overcapture_since_sample == expected);
+}
+
+static void test_overcapture(void)
+{
+    start();
+    rise(100U);
+    fall(400U);
+    rise(1100U);
+    expect_overcapture(false);
+    fall(1850U);
+    edge(2100U, TIM3_MODEL_RISING);
+    tim3_model_after_next_status_read(overwrite_closing_rise);
+    service();
+    CHECK(TIM3->CCR1 == 2350U && TIM3->SR == 0U);
+    expect_sample(1000U, 300U, 1000.0, 30.0);
+    expect_overcapture(true);
+    fall(2500U);
+    rise(66000U);
+    expect_overcapture(true);
+    fall(66750U);
+    rise(67000U);
+    expect_sample(1000U, 750U, 1000.0, 75.0);
+    expect_overcapture(false);
+
+    edge(67300U, TIM3_MODEL_FALLING);
+    edge(68300U, TIM3_MODEL_FALLING);
+    CHECK(TIM3->CCR2 == 2764U);
+    CHECK(TIM3->SR == (TIM_SR_CC2IF | TIM_SR_CC2OF | TIM_SR_UIF));
+    tim3_model_after_next_status_read(late_recovery_rise);
+    tim3_capture_irq();
+    CHECK(TIM3->SR == (TIM_SR_CC1IF | TIM_SR_UIF));
+    service(); /* Drain the rise which was already pending during recovery. */
+    CHECK(TIM3->SR == TIM_SR_UIF);
+    fall(68700U);
+    rise(69500U);
+    expect_sample(1000U, 750U, 1000.0, 75.0);
+    expect_overcapture(true);
+    fall(69750U);
+    rise(70500U);
+    expect_sample(1000U, 250U, 1000.0, 25.0);
+    expect_overcapture(false);
+}
+
 static void test_empty_irq(void)
 {
     start();
@@ -579,7 +637,8 @@ int main(int argc, char **argv)
         {"empty_irq", test_empty_irq}, {"late_capture", test_late_capture},
         {"cycle_transitions", test_cycle_transitions}, {"invalid_cycles", test_invalid_cycles},
         {"period_alias", test_period_alias}, {"snapshot", test_snapshot},
-        {"model_time", test_model_time}, {"model_latches", test_model_latches}
+        {"model_time", test_model_time}, {"model_latches", test_model_latches},
+        {"overcapture", test_overcapture}
     };
 
     CHECK(argc == 2);

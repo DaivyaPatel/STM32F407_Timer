@@ -99,6 +99,12 @@ uint32_t tim3_port_read_status(void)
     return status;
 }
 
+void tim3_port_write_status(uint32_t value)
+{
+    /* RAM emulation of rc_w0: ones preserve flags, zeros acknowledge them. */
+    TIM3->SR &= value;
+}
+
 tim3_model_read_counts_t tim3_model_capture_reads(void)
 {
     return capture_reads;
