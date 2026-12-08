@@ -107,13 +107,21 @@ static void test_wrap(void)
 static void test_mid_pulse(void)
 {
     start();
-    fall(200U);
+    edge(200U, TIM3_MODEL_FALLING);
+    CHECK(TIM3->SR == TIM_SR_CC2IF && TIM3->CCR2 == 200U);
+    service();
+    CHECK(tim3_model_capture_reads().ccr2 == 1U);
     expect_empty();
     rise(900U);
+    CHECK(TIM3->CCR1 == 900U);
     expect_empty();
     fall(1200U);
+    CHECK(TIM3->CCR2 == 1200U);
     expect_empty();
-    rise(1900U);
+    edge(1900U, TIM3_MODEL_RISING);
+    CHECK(TIM3->CCR1 == 1900U);
+    expect_empty();
+    service();
     expect_sample(1000U, 300U, 1000.0, 30.0);
 }
 
