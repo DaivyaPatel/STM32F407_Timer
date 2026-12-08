@@ -92,13 +92,16 @@ static void test_wrap(void)
     CHECK((TIM3->SR & TIM_SR_UIF) != 0U);
     CHECK((TIM3->DIER & TIM_DIER_UIE) == 0U);
     CHECK(!tim3_model_irq_pending());
-    fall(65700U);
-    CHECK(TIM3->CCR2 == 164U);
+    edge(65700U, TIM3_MODEL_FALLING);
+    CHECK(TIM3->CCR2 == 164U && TIM3->SR == (TIM_SR_UIF | TIM_SR_CC2IF));
+    service();
+    CHECK(TIM3->SR == TIM_SR_UIF);
     expect_empty();
-    rise(66400U);
-    CHECK(TIM3->CCR1 == 864U);
+    edge(66400U, TIM3_MODEL_RISING);
+    CHECK(TIM3->CCR1 == 864U && TIM3->SR == (TIM_SR_UIF | TIM_SR_CC1IF));
+    service();
+    CHECK(TIM3->SR == TIM_SR_UIF);
     expect_sample(1000U, 300U, 1000.0, 30.0);
-    CHECK((TIM3->SR & TIM_SR_UIF) != 0U);
 }
 
 static void test_mid_pulse(void)
@@ -428,6 +431,13 @@ static void test_limits(void)
     rise(100U);
     fall(101U);
     rise(65636U);
+    CHECK(TIM3->CCR1 == 100U); /* One full wrap returns to the opening count. */
+    expect_empty();
+
+    start();
+    rise(100U);
+    fall(100U); /* Separate IRQs resolve edge order, but high time is zero. */
+    rise(1100U);
     expect_empty();
 
     start();
