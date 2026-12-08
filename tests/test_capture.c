@@ -521,6 +521,18 @@ static void test_cycle_transitions(void)
     expect_sample(1000U, 750U, 1000.0, 75.0);
 }
 
+static void test_unobserved_edge_pair(void)
+{
+    start();
+    rise(100U);
+    fall(400U);
+    /* The intervening rise at 1100 and fall at 1400 never reach TI1. */
+    rise(2100U);
+    expect_sample(2000U, 300U, 500.0, 15.0);
+    expect_overcapture(false);
+    CHECK(tim3_capture_rejected_batches() == 0U);
+}
+
 static void test_invalid_cycles(void)
 {
     /* Offsets relative to the last valid closing rise. Service each edge
@@ -706,6 +718,7 @@ int main(int argc, char **argv)
         {"cycle_transitions", test_cycle_transitions}, {"invalid_cycles", test_invalid_cycles},
         {"period_alias", test_period_alias}, {"snapshot", test_snapshot},
         {"model_time", test_model_time}, {"model_latches", test_model_latches},
+        {"unobserved_edge_pair", test_unobserved_edge_pair},
         {"overcapture", test_overcapture}, {"overcapture_windows", test_overcapture_windows},
         {"dual_overcapture", test_dual_overcapture}
     };
