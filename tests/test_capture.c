@@ -521,6 +521,54 @@ static void test_cycle_transitions(void)
     expect_sample(1000U, 750U, 1000.0, 75.0);
 }
 
+static void test_missed_fall(void)
+{
+    start();
+    rise(63400U);
+    fall(63700U);
+    rise(64400U);
+    expect_sample(1000U, 300U, 1000.0, 30.0);
+
+    /* Omit the fall at 64700. Batch the replacement rise and its fall across zero. */
+    edge(65400U, TIM3_MODEL_RISING);
+    edge(66150U, TIM3_MODEL_FALLING);
+    CHECK(TIM3->CCR1 == 65400U && TIM3->CCR2 == 614U);
+    CHECK(TIM3->SR == (TIM_SR_UIF | TIM_SR_CC1IF | TIM_SR_CC2IF));
+    service();
+    expect_sample(1000U, 300U, 1000.0, 30.0);
+    edge(66400U, TIM3_MODEL_RISING);
+    expect_sample(1000U, 300U, 1000.0, 30.0);
+    service();
+    expect_sample(1000U, 750U, 1000.0, 75.0);
+    CHECK(tim3_capture_rejected_batches() == 0U);
+}
+
+static void test_missed_rise(void)
+{
+    start();
+    fall(61300U); /* Already high at startup. */
+    expect_empty();
+    rise(62000U);
+    fall(62300U);
+    rise(63000U);
+    expect_sample(1000U, 300U, 1000.0, 30.0);
+
+    fall(63300U);
+    fall(64300U); /* Omit the rise at 64000: discard the partial cycle. */
+    expect_sample(1000U, 300U, 1000.0, 30.0);
+    fall(65300U); /* Another orphan while waiting for an opening rise. */
+    expect_sample(1000U, 300U, 1000.0, 30.0);
+    rise(66000U);
+    expect_sample(1000U, 300U, 1000.0, 30.0);
+    edge(66250U, TIM3_MODEL_FALLING);
+    edge(67000U, TIM3_MODEL_RISING);
+    CHECK(TIM3->SR == (TIM_SR_UIF | TIM_SR_CC1IF | TIM_SR_CC2IF));
+    expect_sample(1000U, 300U, 1000.0, 30.0);
+    service();
+    expect_sample(1000U, 250U, 1000.0, 25.0);
+    CHECK(tim3_capture_rejected_batches() == 0U);
+}
+
 static void test_unobserved_edge_pair(void)
 {
     start();
@@ -719,6 +767,7 @@ int main(int argc, char **argv)
         {"period_alias", test_period_alias}, {"snapshot", test_snapshot},
         {"model_time", test_model_time}, {"model_latches", test_model_latches},
         {"unobserved_edge_pair", test_unobserved_edge_pair},
+        {"missed_fall", test_missed_fall}, {"missed_rise", test_missed_rise},
         {"overcapture", test_overcapture}, {"overcapture_windows", test_overcapture_windows},
         {"dual_overcapture", test_dual_overcapture}
     };
