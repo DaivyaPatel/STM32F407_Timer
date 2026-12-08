@@ -108,6 +108,16 @@ The native fixtures drive the reader and ISR serially. The `snapshot` test servi
 | `frequency_hz` | `1,000,000 / period_ticks` | `1,000 Hz` |
 | `duty_percent` | `100 × high_ticks / period_ticks` | `30.0%` |
 
+### Freshness timeout
+
+Use `tim3_capture_init_timed(timer_clock_hz, now_us, timeout_us)` to enable freshness monitoring. Supply an application clock that advances in 1 µs units even when PWM stops. Its unsigned 64-bit timestamp may cross zero. Unsigned subtraction measures elapsed time for intervals shorter than its full wrap horizon (about 584,542 years). The callback must provide a coherent, bounded read in both the TIM3 ISR and foreground with interrupts masked. On Cortex-M4 a plain load of a shared 64-bit counter can tear. A hardware timebase with a coherent read procedure is one option. The callback must keep advancing independently of TIM3 edges and use the same microsecond rate as the capture counter.
+
+Choose a positive timeout above the longest expected cycle, allowing margin for clock alignment and IRQ latency. For a nominal 1 kHz source, a 3,000 µs timeout allows three nominal periods since publication. Before the first valid cycle, `tim3_capture_read()` returns false. After publication it returns the last complete sample with `stale == false` while age is below the timeout. At equality and beyond it returns the historical sample with `stale == true`. Only publishing a complete cycle restarts the age at the closing capture's ISR service time. The original `tim3_capture_init()` selects untimed operation and reads report `stale == false`.
+
+Partial acquisition has its own deadline from the opening edge, including at startup. For a delayed interrupt, the driver estimates each edge's monotonic time by subtracting its 16-bit capture age from the service timestamp. Each latch must be serviced within one TIM3 wrap. Sequential clock and CNT reads introduce timing uncertainty on hardware. A fall or closing rise whose age from the opening reaches the timeout or 65,536 µs expires that partial cycle. A returning rise opens a new cycle and a returning fall waits for an opening rise. This check runs on the capture path even if the application never polls during silence.
+
+Polling evaluates publication age and copies the same sample with interrupts masked. If an eligible closing capture is pending at the threshold, a read before its ISR sees the old stale sample. A read after publication sees the new fresh one. Polling leaves acquisition state under ISR control.
+
 ## Build the native test executable
 
 The host model accepts an absolute 64-bit tick, a timer input (TI1 or TI2), and an edge polarity. Each logical tick represents one post-prescaler count interval. The clock tests check the programmed PSC independently. While counting is enabled, the model advances CNT by elapsed ticks modulo `ARR + 1`. A backward timestamp is rejected before any register changes. Two edges may share a tick.
@@ -124,7 +134,7 @@ ctest --test-dir build-native-release --output-on-failure
 ctest --test-dir build-native-release -R '^wrap$' -V
 ```
 
-A Windows Release build with CMake 4.2.3, MinGW-w64 GCC 15.1.0, and GNU Make 4.4.1 passed all 22 scenarios. The verbose wrap run printed `period=1000 ticks, high=300 ticks, frequency=1000 Hz, duty=30%`. Fixture checks stay active in Release and report the source file, line, and failing condition.
+A Windows Release build with CMake 4.2.3, MinGW-w64 GCC 15.1.0, and GNU Make 4.4.1 passed all 23 scenarios. The verbose wrap run printed `period=1000 ticks, high=300 ticks, frequency=1000 Hz, duty=30%`. Fixture checks stay active in Release and report the source file, line, and failing condition.
 
 Native execution models timer behavior. GPIO alternate-function setup, the actual timer clock, and interrupt timing are board-level checks.
 
