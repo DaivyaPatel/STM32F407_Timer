@@ -28,13 +28,17 @@ static volatile uint32_t rejected_batches;
 static uint16_t opening_rise;
 static uint16_t falling_edge;
 static volatile sample_ticks_t latest;
+static uint64_t (*clock_us)(void);
+static uint32_t timeout_us;
+static uint64_t opening_us;
+static volatile uint64_t publication_us;
 
 static uint16_t elapsed(uint16_t later, uint16_t earlier)
 {
     return (uint16_t)((uint32_t)later - (uint32_t)earlier);
 }
 
-bool tim3_capture_init(uint32_t timer_clock_hz)
+static bool initialize(uint32_t timer_clock_hz, uint64_t (*clock)(void), uint32_t timeout)
 {
     if (timer_clock_hz < COUNTER_HZ || timer_clock_hz % COUNTER_HZ != 0U) {
         return false;
@@ -48,6 +52,8 @@ bool tim3_capture_init(uint32_t timer_clock_hz)
     const uint16_t prescaler = (uint16_t)(divider - 1U);
 
     tim3_port_reset();
+    clock_us = clock;
+    timeout_us = timeout;
     state = WAIT_RISE;
     discard_pending = 0U;
     rejected_batches = 0U;
@@ -71,9 +77,26 @@ bool tim3_capture_init(uint32_t timer_clock_hz)
     return true;
 }
 
-static void on_rising(uint16_t tick)
+bool tim3_capture_init(uint32_t timer_clock_hz)
 {
-    if (state == WAIT_CLOSING_RISE) {
+    return initialize(timer_clock_hz, NULL, 0U);
+}
+
+bool tim3_capture_init_timed(uint32_t timer_clock_hz, uint64_t (*now_us)(void),
+                             uint32_t timeout)
+{
+    return now_us != NULL && timeout != 0U && initialize(timer_clock_hz, now_us, timeout);
+}
+
+static bool partial_expired(uint64_t edge_us)
+{
+    const uint64_t age = edge_us - opening_us;
+    return clock_us && (age >= timeout_us || age > UINT16_MAX);
+}
+
+static void on_rising(uint16_t tick, uint64_t edge_us, uint64_t service_us)
+{
+    if (state == WAIT_CLOSING_RISE && !partial_expired(edge_us)) {
         uint16_t period = elapsed(tick, opening_rise);
         uint16_t high = elapsed(falling_edge, opening_rise);
         if (high > 0U && high < period) {
@@ -81,16 +104,18 @@ static void on_rising(uint16_t tick)
             latest.high = high;
             latest.valid = true;
             latest.overcapture_since_sample = false;
+            publication_us = service_us;
         }
     }
 
     opening_rise = tick;
+    opening_us = edge_us;
     state = WAIT_FALL;
 }
 
-static void on_falling(uint16_t tick)
+static void on_falling(uint16_t tick, uint64_t edge_us)
 {
-    if (state == WAIT_FALL) {
+    if (state == WAIT_FALL && !partial_expired(edge_us)) {
         falling_edge = tick;
         state = WAIT_CLOSING_RISE;
     } else {
@@ -121,27 +146,32 @@ void tim3_capture_irq(void)
     discard_pending &= ~pending;
     const bool has_rise = (usable & TIM_SR_CC1IF) != 0U;
     const bool has_fall = (usable & TIM_SR_CC2IF) != 0U;
+    if (!has_rise && !has_fall) {
+        return;
+    }
+    const uint64_t service_us = clock_us ? clock_us() : 0U;
+    const uint16_t now = (uint16_t)TIM3->CNT;
+    const uint16_t rise_age = elapsed(now, rise);
+    const uint16_t fall_age = elapsed(now, fall);
+    const uint64_t rise_us = service_us - rise_age;
 
     if (has_rise && has_fall) {
         /* Both edges must be less than one wrap old. The older one has the
          * greater modular age, even when the two captures straddle zero. */
-        const uint16_t now = (uint16_t)TIM3->CNT;
-        const uint16_t rise_age = elapsed(now, rise);
-        const uint16_t fall_age = elapsed(now, fall);
 
         if (rise_age > fall_age) {
-            on_rising(rise);
-            on_falling(fall);
+            on_rising(rise, rise_us, service_us);
+            on_falling(fall, service_us - fall_age);
         } else if (fall_age > rise_age) {
-            on_falling(fall);
-            on_rising(rise);
+            on_falling(fall, service_us - fall_age);
+            on_rising(rise, rise_us, service_us);
         } else {
             state = WAIT_RISE;
         }
     } else if (has_rise) {
-        on_rising(rise);
+        on_rising(rise, rise_us, service_us);
     } else if (has_fall) {
-        on_falling(fall);
+        on_falling(fall, service_us - fall_age);
     }
 }
 
@@ -161,6 +191,7 @@ bool tim3_capture_read(tim3_measurement_t *out)
 
     const uint32_t previous = tim3_port_mask_interrupts();
     const sample_ticks_t snapshot = latest;
+    const bool stale = snapshot.valid && clock_us && clock_us() - publication_us >= timeout_us;
     tim3_port_restore_interrupts(previous);
     if (!snapshot.valid) {
         return false;
@@ -171,5 +202,6 @@ bool tim3_capture_read(tim3_measurement_t *out)
     out->frequency_hz = (double)COUNTER_HZ / snapshot.period;
     out->duty_percent = 100.0 * snapshot.high / snapshot.period;
     out->overcapture_since_sample = snapshot.overcapture_since_sample;
+    out->stale = stale;
     return true;
 }

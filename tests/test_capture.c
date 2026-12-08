@@ -688,6 +688,52 @@ static void test_snapshot(void)
     expect_sample(500U, 200U, 2000.0, 40.0);
 }
 
+static uint64_t app_time_us;
+
+static uint64_t read_app_time_us(void)
+{
+    return app_time_us;
+}
+
+static void test_freshness(void)
+{
+    start();
+    CHECK(tim3_capture_init_timed(84000000U, read_app_time_us, 1500U));
+    app_time_us = 100U;
+    rise(100U);
+    app_time_us = 400U;
+    fall(400U);
+    expect_empty();
+    app_time_us = 1100U;
+    rise(1100U);
+    tim3_measurement_t sample;
+    CHECK(tim3_capture_read(&sample) && !sample.stale);
+    CHECK(!tim3_capture_init_timed(84000000U, NULL, 1500U));
+    CHECK(!tim3_capture_init_timed(84000000U, read_app_time_us, 0U));
+    app_time_us = 1750U;
+    fall(1750U);
+    edge(2100U, TIM3_MODEL_RISING);
+    app_time_us = 2599U;
+    CHECK(tim3_model_advance_to(app_time_us));
+    CHECK(tim3_capture_read(&sample) && !sample.stale);
+    app_time_us = 2600U;
+    CHECK(tim3_model_advance_to(app_time_us));
+    tim3_model_after_next_unmask(service);
+    CHECK(tim3_capture_read(&sample) && sample.stale && sample.high_ticks == 300U);
+    CHECK(tim3_capture_read(&sample) && !sample.stale && sample.high_ticks == 650U);
+
+    app_time_us = 24000U;
+    fall(app_time_us);
+    app_time_us = 135000U;
+    rise(app_time_us);
+    CHECK(tim3_capture_read(&sample) && sample.stale && sample.high_ticks == 650U);
+    app_time_us += 250U;
+    fall(app_time_us);
+    app_time_us += 750U;
+    rise(app_time_us);
+    CHECK(tim3_capture_read(&sample) && !sample.stale && sample.high_ticks == 250U);
+}
+
 static void test_clock(void)
 {
     start();
@@ -767,6 +813,7 @@ int main(int argc, char **argv)
         {"period_alias", test_period_alias}, {"snapshot", test_snapshot},
         {"model_time", test_model_time}, {"model_latches", test_model_latches},
         {"unobserved_edge_pair", test_unobserved_edge_pair},
+        {"freshness", test_freshness},
         {"missed_fall", test_missed_fall}, {"missed_rise", test_missed_rise},
         {"overcapture", test_overcapture}, {"overcapture_windows", test_overcapture_windows},
         {"dual_overcapture", test_dual_overcapture}

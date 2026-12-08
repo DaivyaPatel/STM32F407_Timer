@@ -10,6 +10,7 @@ typedef struct {
     double frequency_hz; /* PWM frequency in hertz (cycles per second). */
     double duty_percent; /* Percentage of the period spent high (0 to 100). */
     bool overcapture_since_sample; /* Lost capture since this cycle was published. */
+    bool stale; /* Historical sample when the configured publication timeout elapsed. */
 } tim3_measurement_t;
 
 /* Call init and read serially from a single foreground context, such as the
@@ -29,6 +30,12 @@ typedef struct {
  * registers or resets acquisition state. An existing capture continues with
  * its current configuration, partial cycle, and latest complete sample. */
 bool tim3_capture_init(uint32_t timer_clock_hz);
+
+/* Same initialization, with freshness monitoring. now_us must give a coherent,
+ * nonblocking 1 us monotonic reading in ISR and masked foreground contexts.
+ * timeout_us must exceed the longest expected period. Zero is rejected. */
+bool tim3_capture_init_timed(uint32_t timer_clock_hz, uint64_t (*now_us)(void),
+                             uint32_t timeout_us);
 
 /* Call from foreground to copy the latest complete measurement into out.
  * Returns true after copying a sample. Returns false before the first complete
