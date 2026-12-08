@@ -136,6 +136,21 @@ static void test_duty_change(void)
     expect_sample(1000U, 300U, 1000.0, 30.0);
     rise(2100U);
     expect_sample(1000U, 750U, 1000.0, 75.0);
+
+    /* Replay the same edges, deferring service across the cycle boundary. */
+    start();
+    rise(100U);
+    fall(400U);
+    edge(1100U, TIM3_MODEL_RISING);
+    edge(1850U, TIM3_MODEL_FALLING);
+    CHECK(TIM3->SR == (TIM_SR_CC1IF | TIM_SR_CC2IF));
+    expect_empty();
+    service();
+    expect_sample(1000U, 300U, 1000.0, 30.0);
+    edge(2100U, TIM3_MODEL_RISING);
+    expect_sample(1000U, 300U, 1000.0, 30.0);
+    service();
+    expect_sample(1000U, 750U, 1000.0, 75.0);
 }
 
 static void test_pending(void)

@@ -28,6 +28,8 @@ Each ISR invocation uses its initial status snapshot. If the other channel captu
 
 Reads return the last complete sample while a new cycle is being acquired or a candidate is rejected. For example, with rises at 100, 1,100, and 2,100 and falls at 400 and 1,850, the first high time is 300 ticks and the second is 750 ticks. The fall at 1,850 leaves the 30% result available until the rise at 2,100 publishes 75%.
 
+The `duty_change` test replays those same edges with the interrupt delayed until tick 1,850. Both capture registers then hold unread edges. The ISR processes the rise at 1,100 first, publishing the 30% cycle and opening the next one. It pairs the fall at 1,850 with that opening rise. Servicing the closing rise at 2,100 then publishes 75%, matching the immediate-service run.
+
 If acquisition starts while TI1 is already high, the first observed fall has no opening timestamp. In the `mid_pulse` test, CH2 captures that fall at tick 200 and the ISR consumes it. The first measurable cycle opens at 900, falls at 1,200, and closes at 1,900. Only after the ISR services the closing rise can the reader obtain the period of 1,000 ticks and high time of 300 ticks.
 
 ### Why the period must fit within one counter wrap
