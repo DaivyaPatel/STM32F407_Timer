@@ -24,6 +24,7 @@ typedef struct {
 
 static capture_state_t state;
 static uint32_t discard_pending;
+static volatile uint32_t rejected_batches;
 static uint16_t opening_rise;
 static uint16_t falling_edge;
 static volatile sample_ticks_t latest;
@@ -49,6 +50,7 @@ bool tim3_capture_init(uint32_t timer_clock_hz)
     tim3_port_reset();
     state = WAIT_RISE;
     discard_pending = 0U;
+    rejected_batches = 0U;
     latest.valid = false;
     latest.overcapture_since_sample = false;
 
@@ -103,6 +105,9 @@ void tim3_capture_irq(void)
     const uint16_t fall = (pending & TIM_SR_CC2IF) ? tim3_port_read_ccr2() : 0U;
     const uint32_t overcapture = tim3_port_read_status() & (TIM_SR_CC1OF | TIM_SR_CC2OF);
     if (overcapture != 0U) {
+        if (rejected_batches < UINT32_MAX) {
+            ++rejected_batches;
+        }
         state = WAIT_RISE;
         latest.overcapture_since_sample = true;
         tim3_port_write_status(TIM3_SR_WRITABLE & ~overcapture);
@@ -138,6 +143,14 @@ void tim3_capture_irq(void)
     } else if (has_fall) {
         on_falling(fall);
     }
+}
+
+uint32_t tim3_capture_rejected_batches(void)
+{
+    const uint32_t previous = tim3_port_mask_interrupts();
+    const uint32_t count = rejected_batches;
+    tim3_port_restore_interrupts(previous);
+    return count;
 }
 
 bool tim3_capture_read(tim3_measurement_t *out)

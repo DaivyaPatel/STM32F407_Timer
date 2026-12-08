@@ -7,6 +7,17 @@ static bool irq_enabled;
 static uint32_t primask;
 static void (*after_unmask)(void);
 static void (*after_status_read)(void);
+static void (*after_ccr1_read)(void);
+static void (*before_status_write)(void);
+
+static void run_once(void (**slot)(void))
+{
+    void (*action)(void) = *slot;
+    *slot = 0;
+    if (action) {
+        action();
+    }
+}
 static tim3_model_read_counts_t capture_reads;
 static bool prescaler_loaded_while_disabled;
 
@@ -23,6 +34,8 @@ void tim3_port_reset(void)
     tim3_model_registers = (tim3_model_registers_t){.ARR = UINT16_MAX};
     irq_enabled = false;
     after_status_read = 0;
+    after_ccr1_read = 0;
+    before_status_write = 0;
     capture_reads = (tim3_model_read_counts_t){0};
     prescaler_loaded_while_disabled = false;
 }
@@ -91,16 +104,23 @@ void tim3_model_after_next_status_read(void (*action)(void))
 uint32_t tim3_port_read_status(void)
 {
     const uint32_t status = TIM3->SR;
-    if (after_status_read) {
-        void (*action)(void) = after_status_read;
-        after_status_read = 0;
-        action();
-    }
+    run_once(&after_status_read);
     return status;
+}
+
+void tim3_model_before_next_status_write(void (*action)(void))
+{
+    before_status_write = action;
+}
+
+void tim3_model_after_next_ccr1_read(void (*action)(void))
+{
+    after_ccr1_read = action;
 }
 
 void tim3_port_write_status(uint32_t value)
 {
+    run_once(&before_status_write);
     /* RAM emulation of rc_w0: ones preserve flags, zeros acknowledge them. */
     TIM3->SR &= value;
 }
@@ -115,7 +135,9 @@ uint16_t tim3_port_read_ccr1(void)
     /* The RAM model implements the hardware's read-to-clear side effect. */
     ++capture_reads.ccr1;
     TIM3->SR &= ~TIM_SR_CC1IF;
-    return (uint16_t)TIM3->CCR1;
+    const uint16_t captured = (uint16_t)TIM3->CCR1;
+    run_once(&after_ccr1_read);
+    return captured;
 }
 
 uint16_t tim3_port_read_ccr2(void)

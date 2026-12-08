@@ -15,6 +15,8 @@ typedef struct {
 tim3_model_read_counts_t tim3_model_capture_reads(void);
 /* Run once, immediately after the ISR samples SR and before it consumes CCRs. */
 void tim3_model_after_next_status_read(void (*action)(void));
+void tim3_model_after_next_ccr1_read(void (*action)(void));
+void tim3_model_before_next_status_write(void (*action)(void));
 /* Run a fixture action once when the simulated CPU next unmasks interrupts. */
 void tim3_model_after_next_unmask(void (*action)(void));
 
